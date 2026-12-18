@@ -57,14 +57,13 @@ document.getElementById('go').onclick = async () => {
 };
 </script>`));
 
-// Share link for a room: https://your-server/join/GYAN1234  -> opens the app on that room (or the store page)
+// Share link for a room: https://your-server/join/GYAN1234  -> opens the app on that room
 router.get('/join/:code', (req, res) => {
   const code = String(req.params.code || '').toUpperCase();
   if (!/^GYAN\d{4}$/.test(code)) return res.status(404).type('text').send('Room not found');
   const deep = `gyan26://join/${code}`;
-  const store = env.playStoreUrl ? `<p><a href="${esc(env.playStoreUrl)}">Get Gyan 26 on Google Play</a></p>` : '';
   page(res, `Join room ${code}`, `<div class="card"><div class="big">${code}</div><p style="text-align:center">You were invited to play Gyan 26.</p>
-<a href="${deep}"><button>OPEN IN GYAN 26</button></a>${store}
+<a href="${deep}"><button>OPEN IN GYAN 26</button></a>
 <p style="text-align:center;opacity:.8">No app yet? Install it, open Multiplayer and type the room ID above.</p></div>
 <script>setTimeout(function(){ location.href = ${JSON.stringify(deep)}; }, 400);</script>`);
 });

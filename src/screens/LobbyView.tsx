@@ -4,12 +4,15 @@ import { Text } from '../components/Text';
 import { Ionicons } from '@expo/vector-icons';
 import { errText, joinUrl } from '../api';
 import { Avatar, Btn, Card, Header, LevelBadge, Screen } from '../components/ui';
+import PlayerMenu from '../components/PlayerMenu';
+import { useDisplayName } from '../blocked';
 import { useApp } from '../state';
 import { C } from '../theme';
 
 export default function LobbyView() {
   const { room, user, send, confirmLeave } = useApp();
   const [busy, setBusy] = useState(false);
+  const dn = useDisplayName();
   if (!room || !user) return null;
 
   const me = room.players.find(p => p.id === user.id);
@@ -53,16 +56,17 @@ export default function LobbyView() {
       </Text>
       {room.players.map(p => (
         <Card key={p.id} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12, borderColor: p.id === user.id ? C.gold : C.line }}>
-          <Avatar name={p.name} />
+          <Avatar name={dn(p.id, p.name, user.id)} />
           <View style={{ flex: 1 }}>
             <Text style={{ color: C.text, fontWeight: '800', fontSize: 16 }} numberOfLines={1}>
-              {p.name}{p.id === user.id ? '  (you)' : ''}{p.id === room.host ? <Text style={{ color: C.gold }}>  <Ionicons name="ribbon" size={14} color={C.gold} /> host</Text> : null}
+              {dn(p.id, p.name, user.id)}{p.id === user.id ? '  (you)' : ''}{p.id === room.host ? <Text style={{ color: C.gold }}>  <Ionicons name="ribbon" size={14} color={C.gold} /> host</Text> : null}
             </Text>
             {p.guest && <Text style={{ color: C.orange, fontSize: 11, fontWeight: '700' }}>GUEST</Text>}
           </View>
           <Text style={{ color: !p.connected ? C.red : p.ready ? C.green : C.muted, fontWeight: '800' }}>
             {!p.connected ? 'OFFLINE' : p.ready ? 'READY' : 'WAITING'}
           </Text>
+          <PlayerMenu id={p.id} name={p.name} />
         </Card>
       ))}
 

@@ -19,7 +19,12 @@ import RulesScreen from './screens/RulesScreen';
 import LeaderboardScreen from './screens/LeaderboardScreen';
 import MultiScreen from './screens/MultiScreen';
 import RoomScreen from './screens/RoomScreen';
+import SettingsScreen from './screens/SettingsScreen';
 import SingleScreen from './screens/SingleScreen';
+import { initBlocked } from './blocked';
+import { initMonitoring, wrapApp } from './monitoring';
+
+initMonitoring();
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -35,6 +40,7 @@ function Screens() {
     case 'leaderboard': return <LeaderboardScreen />;
     case 'howto': return <HowToScreen />;
     case 'rules': return <RulesScreen />;
+    case 'settings': return <SettingsScreen />;
     default: return <HomeScreen />;
   }
 }
@@ -50,9 +56,9 @@ function Root() {
   );
 }
 
-export default function App() {
+function App() {
   const [fontsReady] = useFonts({ Baloo2_400Regular, Baloo2_500Medium, Baloo2_600SemiBold, Baloo2_700Bold, Baloo2_800ExtraBold, ...Ionicons.font });
-  useEffect(() => { initSound(); }, []);
+  useEffect(() => { initSound(); initBlocked(); }, []);
   useEffect(() => { if (fontsReady) SplashScreen.hideAsync().catch(() => {}); }, [fontsReady]);
   if (!fontsReady) return null;     // the splash screen stays up until the font is loaded
   return (
@@ -64,3 +70,5 @@ export default function App() {
     </SafeAreaProvider>
   );
 }
+
+export default wrapApp(App);

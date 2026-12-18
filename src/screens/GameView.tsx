@@ -12,6 +12,8 @@ import { Keyboard, WordTiles } from '../components/WordPad';
 import { buzz, play } from '../sound';
 import { Btn, Card, LevelBadge, Screen } from '../components/ui';
 import { effectiveSeconds, LEVEL_LEN, liveMessage, REASON } from '../constants';
+import PlayerMenu from '../components/PlayerMenu';
+import { useDisplayName } from '../blocked';
 import { useApp } from '../state';
 import { C } from '../theme';
 import type { Feedback, SubmitReply, WordCheck } from '../types';
@@ -42,6 +44,7 @@ function Pulse({ text, color }: { text: string; color: string }) {
 export default function GameView() {
   const { room, spin, countdown, result, feedback, setFeedback, send, serverOffset, user, confirmLeave } = useApp();
   const { width } = useWindowDimensions();
+  const dn = useDisplayName();
   useKeepAwake('gyan-game');        // the screen stays on while a game is running
   const [word, setWord] = useState('');
   const [sending, setSending] = useState(false);
@@ -185,7 +188,7 @@ export default function GameView() {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8, justifyContent: 'center' }}>
             {room.players.map(p => (
               <Text key={p.id} style={{ color: p.submitted ? C.green : C.muted, fontWeight: '700', fontSize: 11, backgroundColor: C.card, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8 }} numberOfLines={1}>
-                {p.submitted ? <Ionicons name="checkmark" size={11} color={C.green} /> : null}{p.submitted ? ' ' : ''}{p.name}
+                {p.submitted ? <Ionicons name="checkmark" size={11} color={C.green} /> : null}{p.submitted ? ' ' : ''}{dn(p.id, p.name, user?.id)}
               </Text>
             ))}
           </View>
@@ -228,7 +231,8 @@ export default function GameView() {
         {rows.map(r => (
           <Card key={r.playerId} style={{ marginBottom: 8, borderColor: r.playerId === user.id ? C.gold : C.line }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={{ flex: 1, color: C.text, fontWeight: '800', fontSize: 16 }} numberOfLines={1}>{r.name}{r.playerId === user.id ? ' (you)' : ''}</Text>
+              <Text style={{ flex: 1, color: C.text, fontWeight: '800', fontSize: 16 }} numberOfLines={1}>{dn(r.playerId, r.name, user.id)}{r.playerId === user.id ? ' (you)' : ''}</Text>
+              <PlayerMenu id={r.playerId} name={r.name} />
               {r.ok ? <CountUp value={r.points} prefix="+" style={{ color: C.green, fontWeight: '900', fontSize: 20 }} /> : <Text style={{ color: C.red, fontWeight: '900', fontSize: 20 }}>0</Text>}
             </View>
             <Text style={{ color: r.ok ? C.text : C.muted, marginTop: 4, fontSize: 16, fontWeight: '700', letterSpacing: r.ok ? 2 : 0 }}>

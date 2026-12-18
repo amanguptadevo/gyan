@@ -9,12 +9,15 @@ import { Text } from '../components/Text';
 import { Btn, Card, Header, Screen } from '../components/ui';
 import { shareImage } from '../share';
 import { buzz, play } from '../sound';
+import PlayerMenu from '../components/PlayerMenu';
+import { useDisplayName } from '../blocked';
 import { useApp } from '../state';
 import { C } from '../theme';
 
 export default function FinalView() {
   const { room, final, user, go, leaveRoom, rematch } = useApp();
   const [busy, setBusy] = useState<'share' | 'again' | null>(null);
+  const dn = useDisplayName();
 
   // `final` carries ranks and certificate links; before it arrives, fall back to the room totals
   const ranking = final?.ranking ?? (room ? [...room.players].sort((a, b) => b.total - a.total).map((p, i) => ({ id: p.id, name: p.name, total: p.total, rank: i + 1, certificate: null as string | null })) : []);
@@ -59,8 +62,9 @@ export default function FinalView() {
         {!solo && ranking.map(r => (
           <Card key={r.id} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', borderColor: r.id === user.id ? C.gold : C.line }}>
             <View style={{ width: 44, alignItems: 'flex-start' }}><Medal rank={r.rank} /></View>
-            <Text style={{ flex: 1, color: C.text, fontWeight: '800', fontSize: 16 }} numberOfLines={1}>{r.name}{r.id === user.id ? ' (you)' : ''}</Text>
+            <Text style={{ flex: 1, color: C.text, fontWeight: '800', fontSize: 16 }} numberOfLines={1}>{dn(r.id, r.name, user.id)}{r.id === user.id ? ' (you)' : ''}</Text>
             <CountUp value={r.total} duration={1200} style={{ color: C.gold, fontWeight: '900', fontSize: 20 }} />
+            <PlayerMenu id={r.id} name={r.name} />
           </Card>
         ))}
 

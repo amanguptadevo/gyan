@@ -51,6 +51,7 @@ const MSG: Record<string, string> = {
   network: 'Cannot reach the server. Check your internet and the server address.',
 };
 export const scorecardUrl = (matchId: string, playerId: string) => `${base}/api/scorecard/${encodeURIComponent(matchId)}/${encodeURIComponent(playerId)}.png`;
+export const privacyUrl = () => `${base}/privacy`;
 export const joinUrl = (code: string) => `${base}/join/${encodeURIComponent(code)}`;
 export const errText = (code?: string) => MSG[code || ''] || 'Something went wrong. Please try again.';
 
@@ -86,6 +87,7 @@ export const api = {
   logout: (refreshToken: string) => request<{ ok: true }>('/api/auth/logout', { refreshToken }).catch(() => undefined),
   forgot: (email: string) => request<{ ok: true }>('/api/auth/forgot-password', { email }),
   resetPassword: (email: string, otp: string, password: string) => request<{ ok: true }>('/api/auth/reset-password', { email, otp, password }),
+  deleteAccount: (identifier: string, password: string) => request<{ ok: true }>('/api/auth/delete-account', { identifier, password }),
   guest: (name: string) => request<Session>('/api/auth/guest', { name }),
   leaderboard: () => request<LeaderRow[]>('/api/leaderboard'),
   practiceRound: () => request<PracticeRound>('/api/practice/round'),

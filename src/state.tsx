@@ -3,9 +3,10 @@ import { Alert, BackHandler, Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { io, Socket } from 'socket.io-client';
 import { api, errText, getBase, loadBase, Session } from './api';
+import { report, setMonitoringUser } from './monitoring';
 import type { Feedback, FinalEvent, RoomState, RoundResultEvent, SpinEvent, User } from './types';
 
-export type RouteName = 'home' | 'single' | 'multi' | 'create' | 'room' | 'certificate' | 'leaderboard' | 'howto' | 'rules';
+export type RouteName = 'home' | 'single' | 'multi' | 'create' | 'room' | 'certificate' | 'leaderboard' | 'howto' | 'rules' | 'settings';
 export interface Route { name: RouteName; params?: any }
 
 interface Ctx {
@@ -32,6 +33,7 @@ interface Ctx {
   leaveRoom: () => Promise<void>;
   rematch: () => Promise<void>;
   confirmLeave: () => void;
+  deleteAccount: (password: string) => Promise<void>;
 }
 
 // gyan26://join/CODE (app link) or https://server/join/CODE (shared link) -> room ID
@@ -75,7 +77,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           let s: Session = JSON.parse(raw);
           if (s.refreshToken) {                       // short-lived access token: get a fresh pair on every launch
             try { s = await api.refresh(s.refreshToken); await AsyncStorage.setItem('gyan.session', JSON.stringify(s)); }
-            catch (e) { if (e instanceof Error && e.message === 'unauthorized') { await AsyncStorage.removeItem('gyan.session'); s = null as unknown as Session; } }
+            catch (e) {
+              const m = e instanceof Error ? e.message : '';
+              if (m === 'unauthorized' || m === 'banned') {
+                await AsyncStorage.removeItem('gyan.session'); s = null as unknown as Session;
+                if (m === 'banned') Alert.alert('Account suspended', errText('banned'));
+              }
+            }
           }
           if (s) { sessRef.current = s; setToken(s.token); setUser(s.user); }
         }
@@ -83,6 +91,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setReady(true);
     })();
   }, []);
+
+  useEffect(() => { setMonitoringUser(user?.id ?? null); }, [user?.id]);
 
   const clearGame = useCallback(() => {
     setRoom(null); setSpin(null); setCountdown(null); setResult(null); setFinal(null); setFeedback(null);
@@ -115,11 +125,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     s.on('connect', () => setConnected(true));
     s.on('disconnect', () => setConnected(false));
     s.on('connect_error', async e => {
+      if (e.message === 'banned') {                    // suspended account: stop reconnecting and go back to the login screen
+        s.disconnect();
+        await signOut();
+        Alert.alert('Account suspended', errText('banned'));
+        return;
+      }
       if (e.message !== 'unauthorized') return;
       const rt = sessRef.current?.refreshToken;      // access token expired: swap it, then reconnect
       if (!rt) return signOut();
       try { const n = await api.refresh(rt); sessRef.current = n; await AsyncStorage.setItem('gyan.session', JSON.stringify(n)); s.connect(); }
-      catch (err) { if (err instanceof Error && err.message === 'unauthorized') signOut(); }
+      catch (err) {
+        const m = err instanceof Error ? err.message : '';
+        if (m === 'unauthorized') signOut();
+        else if (m === 'banned') { s.disconnect(); await signOut(); Alert.alert('Account suspended', errText('banned')); }
+      }
+    });
+    // the server dropped the room because of an internal error: tell the player and go home
+    s.on('game:error', (d: { message?: string }) => {
+      report(new Error('game:error ' + (d?.message ?? 'unknown')), { room: roomRef.current?.code, phase: roomRef.current?.phase });
+      leaving.current = true;
+      clearGame(); setStack([{ name: 'home' }]);
+      leaving.current = false;
+      Alert.alert('The game stopped', 'Something went wrong on our side and the game was closed. Please start a new one.');
     });
     s.on('room:update', (r: RoomState) => {
       if (leaving.current) return;
@@ -133,7 +161,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     s.on('round:result', (d: RoundResultEvent) => setResult(d));
     s.on('game:final', (d: FinalEvent) => setFinal(d));
     return () => { s.removeAllListeners(); s.close(); sockRef.current = null; setSocket(null); setConnected(false); };
-  }, [token, signOut]);
+  }, [token, signOut, clearGame]);
 
   const send = useCallback(<T,>(event: string, data?: unknown) => new Promise<T>((resolve, reject) => {
     const s = sockRef.current;
@@ -179,6 +207,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const rematch = useCallback(async () => { await send('room:rematch'); }, [send]);
 
+  // Delete my account: needs the password. The server removes the account, so we also forget the local login.
+  const deleteAccount = useCallback(async (password: string) => {
+    const u = user; if (!u || u.guest) throw new Error('not_allowed');
+    await api.deleteAccount(u.email || u.name, password);
+    await signOut();
+  }, [user, signOut]);
+
   // ---- room links: gyan26://join/CODE ----
   useEffect(() => {
     const take = (url: string | null | undefined) => { const c = parseJoinLink(url); if (c) setPendingJoin(c); };
@@ -220,7 +255,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [back, confirmLeave]);
 
   return (
-    <AppCtx.Provider value={{ ready, user, signIn, signOut, route, go, back, socket, connected, offline, send, room, spin, countdown, result, final, feedback, setFeedback, serverOffset, openRoom, leaveRoom, rematch, confirmLeave }}>
+    <AppCtx.Provider value={{ ready, user, signIn, signOut, route, go, back, socket, connected, offline, send, room, spin, countdown, result, final, feedback, setFeedback, serverOffset, openRoom, leaveRoom, rematch, confirmLeave, deleteAccount }}>
       {children}
     </AppCtx.Provider>
   );

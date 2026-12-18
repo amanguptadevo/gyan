@@ -41,6 +41,9 @@ export default function HomeScreen() {
         <Pressable onPress={() => setSoundOn(!soundOn)} hitSlop={10} accessibilityLabel={soundOn ? 'Mute sound' : 'Turn sound on'} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name={soundOn ? 'volume-high' : 'volume-mute'} size={20} color={soundOn ? C.gold : C.muted} />
         </Pressable>
+        <Pressable onPress={() => go('settings')} hitSlop={10} accessibilityLabel="Settings" style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="settings-outline" size={20} color={C.text} />
+        </Pressable>
         <Pressable onPress={signOut} hitSlop={10} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: C.card }}>
           <Text style={{ color: C.muted, fontWeight: '700' }}>{user.guest ? 'Sign in' : 'Logout'}</Text>
         </Pressable>

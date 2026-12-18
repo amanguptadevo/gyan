@@ -8,8 +8,13 @@ const tokens = require('./services/token.service');
 process.on('unhandledRejection', e => { console.error('[unhandledRejection]', e); monitoring.capture(e); });
 process.on('uncaughtException', e => { console.error('[uncaughtException]', e); monitoring.capture(e); monitoring.flush().finally(() => process.exit(1)); });
 if (require.main === module) {
-  connectDB().then(seedAdmin).then(() => server.listen(env.port, () => console.log('Gyan 26 server on :' + env.port)))
-    .catch(e => { console.error('Startup failed:', e.message); process.exit(1); });
+  // Open the port first so the host (Render) sees the server as up, then connect to the database.
+  // If the database cannot be reached the real reason is printed and the process exits.
+  server.listen(env.port, '0.0.0.0', () => {
+    console.log('Gyan 26 server on :' + env.port);
+    connectDB().then(seedAdmin)
+      .catch(e => { console.error('Startup failed (database): ' + e.message + '\nCheck MONGODB_URI and that Atlas Network Access allows 0.0.0.0/0.'); monitoring.flush().finally(() => process.exit(1)); });
+  });
 }
 // Tests use the exported server directly (in-memory store, no outside services).
 module.exports = { app, server, sign: u => tokens.signAccess(u) };
