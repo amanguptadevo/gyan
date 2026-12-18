@@ -1,0 +1,31 @@
+// Mirrors the server's level rules (server/src/engine.js LEVELS and rooms.js option lists).
+export type LevelKey = 'junior' | 'school' | 'college' | 'phd';
+
+export const LEVELS: { key: LevelKey; label: string; hint: string; bonus: number }[] = [
+  { key: 'junior', label: 'Junior', hint: '2 to 5 letters, +30 s', bonus: 30 },
+  { key: 'school', label: 'School', hint: '3 to 8 letters', bonus: 0 },
+  { key: 'college', label: 'College', hint: '4 to 14 letters, -10 s', bonus: -10 },
+  { key: 'phd', label: 'PhD', hint: '5+ letters, -15 s', bonus: -15 },
+];
+export const LEVEL_LEN: Record<string, [number, number]> = {
+  junior: [2, 5], school: [3, 8], college: [4, 14], phd: [5, 99],
+};
+export const levelLabel = (k: string) => LEVELS.find(l => l.key === k)?.label ?? k;
+
+export const ROUNDS = [5, 10, 15, 20];
+export const SECONDS = [30, 45, 60, 90];
+export const MAX_PLAYERS = 10;
+
+export const effectiveSeconds = (level: string, secs: number) =>
+  Math.max(15, secs + (LEVELS.find(l => l.key === level)?.bonus ?? 0));
+
+export const REASON: Record<string, string> = {
+  empty: 'No word sent',
+  letters_only: 'Use letters only',
+  missing_letter: 'Word must contain the spun letter',
+  too_short: 'Word is too short for this level',
+  too_long: 'Word is too long for this level',
+  duplicate: 'You already used this word',
+  not_in_dictionary: 'Not a valid English word',
+  no_submission: 'No word sent',
+};

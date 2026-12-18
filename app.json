@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "Gyan 26",
+    "slug": "gyan26",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0b1437",
+    "android": {
+      "package": "com.gyan26.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0b1437"
+      },
+      "softwareKeyboardLayoutMode": "resize"
+    },
+    "plugins": [
+      ["expo-build-properties", { "android": { "usesCleartextTraffic": true } }]
+    ]
+  }
+}
