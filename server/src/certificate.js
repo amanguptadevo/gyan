@@ -11,10 +11,10 @@ const ISSUER = {
   email: 'tnsharma0302@gmail.com',
 };
 const PLACE = {
-  solo: { label: 'SOLO PLAYER', title: 'Certificate of Achievement', color: '#1f6f8b', quote: 'Gyan 26 Solo Player', line: 'has completed Gyan 26 as a solo player with a total of' },
-  1: { label: '1st PLACE', title: 'Certificate of Excellence', color: '#b8860b', quote: 'Champion of Gyan 26', line: 'has secured 1st PLACE with a total of' },
-  2: { label: '2nd PLACE', title: 'Certificate of Merit', color: '#8a8d93', quote: 'Runner-up of Gyan 26', line: 'has secured 2nd PLACE with a total of' },
-  3: { label: '3rd PLACE', title: 'Certificate of Achievement', color: '#a0612f', quote: 'Third place of Gyan 26', line: 'has secured 3rd PLACE with a total of' },
+  solo: { label: 'SOLO PLAYER', title: 'Certificate of Achievement', color: '#1f6f8b', quote: 'Solo Player of Largest Gyan - 26', line: 'has completed Largest Gyan - 26 as a solo player with a total of' },
+  1: { label: '1st PLACE', title: 'Certificate of Excellence', color: '#b8860b', quote: 'Champion of Largest Gyan - 26', line: 'has secured 1st PLACE with a total of' },
+  2: { label: '2nd PLACE', title: 'Certificate of Merit', color: '#8a8d93', quote: 'Runner-up of Largest Gyan - 26', line: 'has secured 2nd PLACE with a total of' },
+  3: { label: '3rd PLACE', title: 'Certificate of Achievement', color: '#a0612f', quote: 'Third place of Largest Gyan - 26', line: 'has secured 3rd PLACE with a total of' },
 };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -28,13 +28,14 @@ function certificateSVG({ name, rank, total, date, matchCode }) {
 <rect x="30" y="100" width="1540" height="930" rx="10" fill="none" stroke="url(#g)" stroke-width="14"/>
 <rect x="52" y="122" width="1496" height="886" rx="6" fill="none" stroke="url(#g)" stroke-width="3"/>
 <text x="800" y="230" text-anchor="middle" font-size="84" font-weight="700" fill="${P.color}">${P.title}</text>
-<text x="800" y="310" text-anchor="middle" font-size="54" font-weight="700" fill="#10214b">GYAN 26 • ${P.label}</text>
-<text x="800" y="385" text-anchor="middle" font-size="36" fill="#10214b">This is to certify that</text>
+<text x="800" y="310" text-anchor="middle" font-size="54" font-weight="700" fill="#10214b">Largest Gyan - 26 • ${P.label}</text>
+<text x="800" y="348" text-anchor="middle" font-size="24" fill="#444">Educational game  •  Junior KG to PhD  •  Advocate T. N Sharma &amp; Notary</text>
+<text x="800" y="389" text-anchor="middle" font-size="34" fill="#10214b">This is to certify that</text>
 <text x="800" y="480" text-anchor="middle" font-size="86" font-weight="700" fill="#7a4a0a">${esc(name)}</text>
 <text x="800" y="550" text-anchor="middle" font-size="36" fill="#10214b">${P.line}</text>
 <rect x="560" y="580" width="480" height="110" rx="14" fill="none" stroke="${P.color}" stroke-width="3"/>
 <text x="800" y="660" text-anchor="middle" font-size="68" font-weight="700" fill="#10214b">${esc(total)} POINTS</text>
-<rect x="600" y="725" width="400" height="56" fill="url(#g)"/><text x="800" y="766" text-anchor="middle" font-size="34" font-weight="700" fill="#fff">${esc(P.quote)}</text>
+<rect x="470" y="725" width="660" height="56" fill="url(#g)"/><text x="800" y="766" text-anchor="middle" font-size="34" font-weight="700" fill="#fff">${esc(P.quote)}</text>
 <text x="330" y="826" font-size="30" font-weight="700" fill="#10214b">Date: ${esc(date)}</text>
 <text x="330" y="858" font-size="24" fill="#444">Match: ${esc(matchCode)}</text>
 <image href="data:image/png;base64,${photo}" x="124" y="786" width="172" height="172" clip-path="url(#c)"/>

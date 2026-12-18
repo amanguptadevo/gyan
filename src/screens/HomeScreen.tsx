@@ -49,8 +49,11 @@ export default function HomeScreen() {
       </View>
 
       <View style={{ alignItems: 'center', marginVertical: 22 }}>
-        <Text style={{ color: C.gold, fontSize: 46, fontWeight: '900', letterSpacing: 2 }}>GYAN 26</Text>
-        <View style={{ width: 110, marginTop: 8 }}><TriBar /></View>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.gold, fontSize: 36, fontWeight: '900', letterSpacing: 1, textAlign: 'center' }}>Largest Gyan - 26</Text>
+        <Text style={{ color: C.text, fontSize: 16, fontWeight: '700', marginTop: 4 }}>Educational game</Text>
+        <Text style={{ color: C.text, fontSize: 14, marginTop: 2 }}>Junior KG to PhD</Text>
+        <Text style={{ color: C.muted, fontSize: 13, marginTop: 2, textAlign: 'center' }}>Advocate T. N Sharma & Notary</Text>
+        <View style={{ width: 110, marginTop: 10 }}><TriBar /></View>
       </View>
 
       <View style={{ gap: 14 }}>
