@@ -4,7 +4,7 @@ let Sentry = null;
 if (env.sentryDsn && !env.isTest) {
   Sentry = require('@sentry/node');
   Sentry.init({ dsn: env.sentryDsn, environment: process.env.NODE_ENV || 'development', tracesSampleRate: 0, sendDefaultPii: false });
-  console.log('[sentry] error reporting on');
+  console.log('[info] Sentry crash reporting is enabled. This is a normal start-up message, not an error.');
 }
 const capture = (e, extra) => { try { Sentry && Sentry.captureException(e, extra ? { extra } : undefined); } catch { /* never throw from the reporter */ } };
 const flush = () => (Sentry ? Sentry.flush(2000) : Promise.resolve());
