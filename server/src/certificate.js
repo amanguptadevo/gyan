@@ -1,5 +1,23 @@
 // Certificate SVG, same layout as the client's sample: tricolour frame, gold border, issuer photo, seal.
 const fs = require('fs'), path = require('path');
+const { Resvg } = require('@resvg/resvg-js');
+const FONT_DIR = path.join(__dirname, '..', 'assets', 'fonts');
+const fontFiles = fs.readdirSync(FONT_DIR).filter(f => f.endsWith('.ttf')).map(f => path.join(FONT_DIR, f));
+const FONT_OPTS = { fitTo: { mode: 'width', value: 1600 }, font: { fontFiles, loadSystemFonts: false, defaultFontFamily: 'Noto Serif' } };
+
+// Real width of a text at font-size 100 (measured with the same bundled fonts the certificate uses), cached.
+const widthCache = new Map();
+function widthAt100(text, weight) {
+  const key = weight + '|' + text;
+  if (widthCache.has(key)) return widthCache.get(key);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4000 200" font-family="'Noto Serif', 'Noto Sans Devanagari', serif"><text x="0" y="120" font-size="100" font-weight="${weight}">${esc(text)}</text></svg>`;
+  const bb = new Resvg(svg, FONT_OPTS).getBBox();
+  const w = bb ? bb.width : text.length * 60;
+  if (widthCache.size > 500) widthCache.clear();
+  widthCache.set(key, w); return w;
+}
+// Biggest font size (up to `max`) that keeps `text` inside `maxWidth`.
+const fitSize = (text, maxWidth, max, weight = '700', min = 36) => Math.max(min, Math.min(max, Math.floor(maxWidth / widthAt100(text, weight) * 100)));
 const photo = fs.readFileSync(path.join(__dirname, '..', 'assets', 'issuer.png')).toString('base64');
 
 // Edit these in one place. NOTE: State Emblem of India is deliberately NOT included, see README.
@@ -20,6 +38,10 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 
 function certificateSVG({ name, rank, total, date, matchCode }) {
   const P = PLACE[rank]; if (!P) return null;   // rank is 1, 2, 3 or 'solo'
+  const nameSize = fitSize(String(name), 1300, 86);                        // long / wide names shrink instead of running off the page
+  const pts = `${total} POINTS`, ptsSize = fitSize(pts, 700, 68);
+  const ptsW = Math.round(widthAt100(pts, '700') * ptsSize / 100);
+  const boxW = Math.max(480, ptsW + 120), boxX = 800 - boxW / 2;          // box grows with big scores
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1066" font-family="'Noto Serif', 'Noto Sans Devanagari', Georgia, serif">
 <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6e27a"/><stop offset=".5" stop-color="${P.color}"/><stop offset="1" stop-color="#7a5a10"/></linearGradient>
 <clipPath id="c"><circle cx="210" cy="872" r="86"/></clipPath></defs>
@@ -31,10 +53,10 @@ function certificateSVG({ name, rank, total, date, matchCode }) {
 <text x="800" y="310" text-anchor="middle" font-size="54" font-weight="700" fill="#10214b">Largest Gyan - 26 • ${P.label}</text>
 <text x="800" y="348" text-anchor="middle" font-size="24" fill="#444">Educational game  •  Junior KG to PhD  •  Advocate T. N Sharma &amp; Notary</text>
 <text x="800" y="389" text-anchor="middle" font-size="34" fill="#10214b">This is to certify that</text>
-<text x="800" y="480" text-anchor="middle" font-size="86" font-weight="700" fill="#7a4a0a">${esc(name)}</text>
+<text x="800" y="480" text-anchor="middle" font-size="${nameSize}" font-weight="700" fill="#7a4a0a">${esc(name)}</text>
 <text x="800" y="550" text-anchor="middle" font-size="36" fill="#10214b">${P.line}</text>
-<rect x="560" y="580" width="480" height="110" rx="14" fill="none" stroke="${P.color}" stroke-width="3"/>
-<text x="800" y="660" text-anchor="middle" font-size="68" font-weight="700" fill="#10214b">${esc(total)} POINTS</text>
+<rect x="${boxX}" y="580" width="${boxW}" height="110" rx="14" fill="none" stroke="${P.color}" stroke-width="3"/>
+<text x="800" y="660" text-anchor="middle" font-size="${ptsSize}" font-weight="700" fill="#10214b">${esc(pts)}</text>
 <rect x="470" y="725" width="660" height="56" fill="url(#g)"/><text x="800" y="766" text-anchor="middle" font-size="34" font-weight="700" fill="#fff">${esc(P.quote)}</text>
 <text x="330" y="826" font-size="30" font-weight="700" fill="#10214b">Date: ${esc(date)}</text>
 <text x="330" y="858" font-size="24" fill="#444">Match: ${esc(matchCode)}</text>
@@ -53,12 +75,8 @@ function certificateSVG({ name, rank, total, date, matchCode }) {
 }
 
 // PNG for the phone app (easy to show and to share). Fonts are bundled so the Hindi line always renders.
-const { Resvg } = require('@resvg/resvg-js');
-const FONT_DIR = path.join(__dirname, '..', 'assets', 'fonts');
-const fontFiles = fs.readdirSync(FONT_DIR).filter(f => f.endsWith('.ttf')).map(f => path.join(FONT_DIR, f));
 function certificatePNG(args) {
   const svg = certificateSVG(args); if (!svg) return null;
-  return new Resvg(svg, { fitTo: { mode: 'width', value: 1600 },
-    font: { fontFiles, loadSystemFonts: false, defaultFontFamily: 'Noto Serif' } }).render().asPng();
+  return new Resvg(svg, FONT_OPTS).render().asPng();
 }
 module.exports = { certificateSVG, certificatePNG };
