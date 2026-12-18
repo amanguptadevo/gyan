@@ -1,11 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Alert, BackHandler } from 'react-native';
+import { Alert, BackHandler, Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { io, Socket } from 'socket.io-client';
-import { api, getBase, loadBase, Session } from './api';
+import { api, errText, getBase, loadBase, Session } from './api';
 import type { Feedback, FinalEvent, RoomState, RoundResultEvent, SpinEvent, User } from './types';
 
-export type RouteName = 'home' | 'single' | 'multi' | 'create' | 'room' | 'certificate' | 'leaderboard';
+export type RouteName = 'home' | 'single' | 'multi' | 'create' | 'room' | 'certificate' | 'leaderboard' | 'howto' | 'rules';
 export interface Route { name: RouteName; params?: any }
 
 interface Ctx {
@@ -18,6 +18,7 @@ interface Ctx {
   back: () => void;
   socket: Socket | null;
   connected: boolean;
+  offline: boolean;              // socket down for more than a moment: show the Reconnecting banner
   send: <T = any>(event: string, data?: unknown) => Promise<T>;
   room: RoomState | null;
   spin: SpinEvent | null;
@@ -29,7 +30,14 @@ interface Ctx {
   serverOffset: number;          // serverTime - deviceTime, so timers match on every phone
   openRoom: () => void;
   leaveRoom: () => Promise<void>;
+  rematch: () => Promise<void>;
   confirmLeave: () => void;
+}
+
+// gyan26://join/CODE (app link) or https://server/join/CODE (shared link) -> room ID
+export function parseJoinLink(url: string | null | undefined): string | null {
+  const m = /(?:^gyan26:\/\/|^https?:\/\/[^/]+\/)join\/([A-Za-z0-9-]{3,20})/i.exec(url || '');
+  return m ? m[1].toUpperCase() : null;
 }
 
 const AppCtx = createContext<Ctx>(null as unknown as Ctx);
@@ -42,6 +50,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [stack, setStack] = useState<Route[]>([{ name: 'home' }]);
   const [socket, setSocket] = useState<Socket | null>(null);
   const [connected, setConnected] = useState(false);
+  const [offline, setOffline] = useState(false);
   const [room, setRoom] = useState<RoomState | null>(null);
   const [spin, setSpin] = useState<SpinEvent | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
@@ -49,6 +58,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [final, setFinal] = useState<FinalEvent | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [serverOffset, setServerOffset] = useState(0);
+  const [pendingJoin, setPendingJoin] = useState<string | null>(null);
   const leaving = useRef(false);
   const stackRef = useRef(stack); stackRef.current = stack;
   const roomRef = useRef(room); roomRef.current = room;
@@ -90,6 +100,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     clearGame(); setToken(null); setUser(null); setStack([{ name: 'home' }]);
   }, [clearGame]);
 
+  // Show the banner only if the socket stays down for a moment (avoids a flash at start-up).
+  useEffect(() => {
+    if (!token || connected) { setOffline(false); return; }
+    const t = setTimeout(() => setOffline(true), 1200);
+    return () => clearTimeout(t);
+  }, [token, connected]);
+
   // ---- one socket for the whole signed-in session ----
   useEffect(() => {
     if (!token) return;
@@ -107,6 +124,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     s.on('room:update', (r: RoomState) => {
       if (leaving.current) return;
       setServerOffset(r.serverNow - Date.now());
+      if (r.phase === 'lobby') { setResult(null); setFinal(null); setSpin(null); setFeedback(null); setCountdown(null); }   // new lobby (e.g. after a rematch): forget the last match
       setRoom(r);
     });
     s.on('game:countdown', (d: { n: number }) => setCountdown(d.n));
@@ -159,6 +177,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     ]);
   }, [leaveRoom]);
 
+  const rematch = useCallback(async () => { await send('room:rematch'); }, [send]);
+
+  // ---- room links: gyan26://join/CODE ----
+  useEffect(() => {
+    const take = (url: string | null | undefined) => { const c = parseJoinLink(url); if (c) setPendingJoin(c); };
+    Linking.getInitialURL().then(take).catch(() => {});
+    const sub = Linking.addEventListener('url', e => take(e.url));
+    return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!pendingJoin || !user || !connected) return;      // wait until signed in and online
+    const code = pendingJoin; setPendingJoin(null);
+    const cur = roomRef.current;
+    if (cur && cur.code === code) { openRoom(); return; }
+    if (cur && cur.phase !== 'final') { Alert.alert('You are already in a game', 'Leave it first to join another room.'); return; }
+    send('room:join', { code }).then(() => openRoom()).catch(e => {
+      const m = e instanceof Error ? e.message : '';
+      if (m === 'wrong_code') setStack([{ name: 'home' }, { name: 'multi', params: { ask: code } }]);   // locked room: ask for the room code
+      else Alert.alert('Cannot join', errText(m));
+    });
+  }, [pendingJoin, user, connected, send, openRoom]);
+
+  // ---- first launch: show How to play once ----
+  const helpChecked = useRef(false);
+  useEffect(() => {
+    if (!user || helpChecked.current) return;
+    helpChecked.current = true;
+    AsyncStorage.getItem('gyan.seenHelp').then(v => { if (!v) setStack(s => [...s, { name: 'howto', params: { first: true } }]); }).catch(() => {});
+  }, [user]);
+
   // Android back button
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -171,7 +220,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [back, confirmLeave]);
 
   return (
-    <AppCtx.Provider value={{ ready, user, signIn, signOut, route, go, back, socket, connected, send, room, spin, countdown, result, final, feedback, setFeedback, serverOffset, openRoom, leaveRoom, confirmLeave }}>
+    <AppCtx.Provider value={{ ready, user, signIn, signOut, route, go, back, socket, connected, offline, send, room, spin, countdown, result, final, feedback, setFeedback, serverOffset, openRoom, leaveRoom, rematch, confirmLeave }}>
       {children}
     </AppCtx.Provider>
   );

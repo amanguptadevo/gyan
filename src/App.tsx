@@ -1,5 +1,11 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Baloo2_400Regular, Baloo2_500Medium, Baloo2_600SemiBold, Baloo2_700Bold, Baloo2_800ExtraBold } from '@expo-google-fonts/baloo-2';
+import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
+import ConnectionBanner from './components/Banner';
+import { initSound } from './sound';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider, useApp } from './state';
@@ -8,14 +14,17 @@ import AuthScreen from './screens/AuthScreen';
 import CertificateScreen from './screens/CertificateScreen';
 import CreateRoomScreen from './screens/CreateRoomScreen';
 import HomeScreen from './screens/HomeScreen';
+import HowToScreen from './screens/HowToScreen';
+import RulesScreen from './screens/RulesScreen';
 import LeaderboardScreen from './screens/LeaderboardScreen';
 import MultiScreen from './screens/MultiScreen';
 import RoomScreen from './screens/RoomScreen';
 import SingleScreen from './screens/SingleScreen';
 
-function Root() {
-  const { ready, user, route } = useApp();
-  if (!ready) return <View style={{ flex: 1, backgroundColor: C.bg, justifyContent: 'center' }}><ActivityIndicator color={C.gold} size="large" /></View>;
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
+function Screens() {
+  const { user, route } = useApp();
   if (!user) return <AuthScreen />;
   switch (route.name) {
     case 'single': return <SingleScreen />;
@@ -24,11 +33,28 @@ function Root() {
     case 'room': return <RoomScreen />;
     case 'certificate': return <CertificateScreen />;
     case 'leaderboard': return <LeaderboardScreen />;
+    case 'howto': return <HowToScreen />;
+    case 'rules': return <RulesScreen />;
     default: return <HomeScreen />;
   }
 }
 
+function Root() {
+  const { ready, user, offline } = useApp();
+  if (!ready) return <View style={{ flex: 1, backgroundColor: C.bg, justifyContent: 'center' }}><ActivityIndicator color={C.gold} size="large" /></View>;
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      {user && offline && <ConnectionBanner />}
+      <Screens />
+    </View>
+  );
+}
+
 export default function App() {
+  const [fontsReady] = useFonts({ Baloo2_400Regular, Baloo2_500Medium, Baloo2_600SemiBold, Baloo2_700Bold, Baloo2_800ExtraBold, ...Ionicons.font });
+  useEffect(() => { initSound(); }, []);
+  useEffect(() => { if (fontsReady) SplashScreen.hideAsync().catch(() => {}); }, [fontsReady]);
+  if (!fontsReady) return null;     // the splash screen stays up until the font is loaded
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />

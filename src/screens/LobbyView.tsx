@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
-import { Alert, Share, Text, View } from 'react-native';
-import { errText } from '../api';
+import { Alert, Share, View } from 'react-native';
+import { Text } from '../components/Text';
+import { Ionicons } from '@expo/vector-icons';
+import { errText, joinUrl } from '../api';
 import { Avatar, Btn, Card, Header, LevelBadge, Screen } from '../components/ui';
 import { useApp } from '../state';
 import { C } from '../theme';
@@ -20,7 +22,8 @@ export default function LobbyView() {
     catch (e) { Alert.alert('', errText(e instanceof Error ? e.message : undefined)); }
     finally { setBusy(false); }
   }
-  const invite = () => Share.share({ message: `Join my Gyan 26 room! Open the app, go to Multiplayer and enter room ID ${room.code}${room.locked ? ' (it needs a room code - I will tell you)' : ''}.` });
+  // The link never contains the room passcode. For a locked room the host tells friends the code separately.
+  const invite = () => Share.share({ message: `Join my Gyan 26 room "${room.name}"!\n${joinUrl(room.code)}\nRoom ID: ${room.code}${room.locked ? '\n(This room needs a room code. Ask me for it.)' : ''}` });
 
   if (solo) {
     return (
@@ -40,9 +43,9 @@ export default function LobbyView() {
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
           <LevelBadge level={room.settings.level} />
           <Text style={{ color: C.muted }}>{room.settings.rounds} rounds · {room.settings.seconds}s</Text>
-          {room.locked && <Text style={{ color: C.orange, fontWeight: '700' }}>🔒 room code</Text>}
+          {room.locked && <Text style={{ color: C.orange, fontWeight: '700' }}><Ionicons name="lock-closed" size={13} color={C.orange} /> room code</Text>}
         </View>
-        <Btn label="Invite friends" variant="ghost" small onPress={invite} style={{ marginTop: 12, alignSelf: 'stretch' }} />
+        <Btn icon="share-social-outline" label="Share room link" variant="ghost" small onPress={invite} style={{ marginTop: 12, alignSelf: 'stretch' }} />
       </Card>
 
       <Text style={{ color: C.muted, fontSize: 13, fontWeight: '700', letterSpacing: 0.8, marginTop: 18, marginBottom: 8 }}>
@@ -53,12 +56,12 @@ export default function LobbyView() {
           <Avatar name={p.name} />
           <View style={{ flex: 1 }}>
             <Text style={{ color: C.text, fontWeight: '800', fontSize: 16 }} numberOfLines={1}>
-              {p.name}{p.id === room.host ? '  👑' : ''}{p.id === user.id ? '  (you)' : ''}
+              {p.name}{p.id === user.id ? '  (you)' : ''}{p.id === room.host ? <Text style={{ color: C.gold }}>  <Ionicons name="ribbon" size={14} color={C.gold} /> host</Text> : null}
             </Text>
             {p.guest && <Text style={{ color: C.orange, fontSize: 11, fontWeight: '700' }}>GUEST</Text>}
           </View>
           <Text style={{ color: !p.connected ? C.red : p.ready ? C.green : C.muted, fontWeight: '800' }}>
-            {!p.connected ? 'OFFLINE' : p.ready ? '✓ READY' : 'WAITING'}
+            {!p.connected ? 'OFFLINE' : p.ready ? 'READY' : 'WAITING'}
           </Text>
         </Card>
       ))}
@@ -67,7 +70,7 @@ export default function LobbyView() {
       <Text style={{ color: C.muted, textAlign: 'center', marginBottom: 10 }}>
         {room.players.length < 2 ? 'Waiting for at least one more player to join.' : `${readyCount} of ${room.players.length} pressed START. The 3-2-1 countdown begins when everybody is ready.`}
       </Text>
-      <Btn label={me?.ready ? '✓ READY  (tap to cancel)' : 'START'} variant={me?.ready ? 'green' : 'primary'} onPress={toggleReady} loading={busy} />
+      <Btn icon={me?.ready ? 'checkmark-circle' : 'play'} label={me?.ready ? 'READY  (tap to cancel)' : 'START'} variant={me?.ready ? 'green' : 'primary'} onPress={toggleReady} loading={busy} />
       <Btn label="Leave room" variant="ghost" onPress={confirmLeave} style={{ marginTop: 10 }} />
     </Screen>
   );

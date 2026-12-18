@@ -1,15 +1,17 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
+import { Text } from '../components/Text';
+import { Ionicons } from '@expo/vector-icons';
 import { errText } from '../api';
 import { Btn, Card, Chips, Field, Header, Label, Screen } from '../components/ui';
 import { effectiveSeconds, LEVELS, LevelKey, MAX_PLAYERS, ROUNDS, SECONDS } from '../constants';
 import { useApp } from '../state';
 import { C } from '../theme';
 
-function Step({ label, onPress, off }: { label: string; onPress: () => void; off: boolean }) {
+function Step({ icon, onPress, off }: { icon: 'add' | 'remove'; onPress: () => void; off: boolean }) {
   return (
     <Pressable onPress={off ? undefined : onPress} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: off ? C.bg2 : C.gold, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ color: off ? C.muted : C.dark, fontSize: 26, fontWeight: '900', marginTop: -2 }}>{label}</Text>
+      <Ionicons name={icon} size={26} color={off ? C.muted : C.dark} />
     </Pressable>
   );
 }
@@ -47,9 +49,9 @@ export default function CreateRoomScreen() {
 
         <Label>Number of players</Label>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
-          <Step label="−" off={players <= 2} onPress={() => setPlayers(p => Math.max(2, p - 1))} />
+          <Step icon="remove" off={players <= 2} onPress={() => setPlayers(p => Math.max(2, p - 1))} />
           <Text style={{ color: C.text, fontSize: 30, fontWeight: '900', minWidth: 44, textAlign: 'center' }}>{players}</Text>
-          <Step label="+" off={players >= MAX_PLAYERS} onPress={() => setPlayers(p => Math.min(MAX_PLAYERS, p + 1))} />
+          <Step icon="add" off={players >= MAX_PLAYERS} onPress={() => setPlayers(p => Math.min(MAX_PLAYERS, p + 1))} />
         </View>
 
         <Label>Rounds</Label>

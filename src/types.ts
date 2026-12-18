@@ -15,9 +15,13 @@ export interface SpinEvent {
 export interface RoundPlayerResult {
   playerId: string; name: string; ok: boolean; reason: string; word: string; points: number; total: number;
   breakdown: { ch: string; value: number }[];
+  auto?: boolean;                       // the typed word was submitted for the player (time ended or phone dropped)
+  letter?: string; minLen?: number; maxLen?: number | null;
 }
+export interface BestWord { word: string; points: number }
 export interface RoundResultEvent {
   round: number; letter: string; value: number; results: RoundPlayerResult[];
+  best: BestWord | null;
   ranking: { id: string; name: string; total: number; rank: number }[];
 }
 export interface Feedback { word: string; valid: boolean; reason: string; points: number; breakdown: { ch: string; value: number }[] }
@@ -30,3 +34,7 @@ export interface LiveRoom {
   players: number; maxPlayers: number; locked: boolean; status: 'waiting' | 'playing'; host: string;
 }
 export interface LeaderRow { id: string; name: string; games: number; wins: number; points: number }
+export interface WordCheck { valid: boolean; reason: string; word: string; points: number; letter: string; minLen: number; maxLen: number | null }
+export interface SubmitReply extends WordCheck { locked: boolean; breakdown: { ch: string; value: number }[] }
+export interface PracticeRound { letter: string; value: number; values: Record<string, number>; index: number; finalAngle: number; durationMs: number }
+export interface PracticeCheck { valid: boolean; reason: string; word: string; points: number; breakdown: { ch: string; value: number }[]; letter: string; minLen: number; maxLen: number | null; best: BestWord | null }

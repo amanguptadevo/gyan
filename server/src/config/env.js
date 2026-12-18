@@ -23,5 +23,9 @@ module.exports = {
     fromName: e.EMAIL_FROM_NAME || 'Gyan 26',
   },
   cloudinary: { cloudName: e.CLOUDINARY_CLOUD_NAME, apiKey: e.CLOUDINARY_API_KEY, apiSecret: e.CLOUDINARY_API_SECRET },
+  sentryDsn: e.SENTRY_DSN || '',
+  contactEmail: e.SUPPORT_EMAIL || '',                      // shown on the privacy and delete-account pages
+  playStoreUrl: e.PLAY_STORE_URL || '',                     // used by the room share link page
+  appName: 'Gyan 26',
   seedAdmin: { email: e.SEED_ADMIN_EMAIL, password: e.SEED_ADMIN_PASSWORD },
 };

@@ -10,11 +10,18 @@
     "bundle-check": "expo export --platform android --output-dir /tmp/gyan-export"
   },
   "dependencies": {
+    "@expo-google-fonts/baloo-2": "^0.4.2",
+    "@expo/vector-icons": "^15.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "expo": "~58.1.4",
+    "expo-audio": "~58.0.12",
     "expo-build-properties": "~58.0.12",
     "expo-file-system": "~58.0.18",
+    "expo-font": "~58.0.12",
+    "expo-haptics": "~58.0.8",
+    "expo-keep-awake": "~58.0.4",
     "expo-sharing": "~58.0.24",
+    "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.6",
     "react": "19.3.0",
     "react-native": "0.88.2",

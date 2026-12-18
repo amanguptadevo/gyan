@@ -20,4 +20,5 @@ async function remove(email, purpose) {
   if (usingMongo()) return M().deleteOne({ email: email.toLowerCase(), purpose });
   mem.delete(key(email, purpose));
 }
-module.exports = { get, put, addAttempt, remove };
+async function removeAllFor(email) { await remove(email, 'verify'); await remove(email, 'reset'); }
+module.exports = { get, put, addAttempt, remove, removeAllFor };

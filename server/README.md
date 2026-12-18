@@ -34,3 +34,14 @@ Security: passwords bcrypt (12), OTP stored as a hash, 10 min expiry, 5 tries, 6
 
 ## EmailJS template
 The server sends these variables, so use any of them in your template: `{{to_email}}` `{{to_name}}` `{{passcode}}` (same as `{{otp}}` / `{{code}}`) `{{subject}}` `{{message}}` `{{time}}` `{{from_name}}`. Set the template's "To Email" field to `{{to_email}}`.
+
+## New in this version
+- Cleaned dictionary (offensive words removed: src/data/blocked-words.js), name filter (src/profanity.js) for player, guest and room names.
+- Socket events: `word:check` (validate without sending), `round:draft` (typed-so-far, auto-submitted when time ends or the phone drops), `round:submit` (a rejected word does not lock the round; a valid one is final), `room:rematch`, `player:report`.
+- Round result now includes `best` (highest-scoring word possible) and `auto` per player.
+- Host passes to the next connected player when the host leaves or drops.
+- Ban a player: set `banned: true` on the user in MongoDB Atlas. Reports are in the `reports` collection.
+- `POST /api/auth/delete-account` (identifier, password). Web pages: `/privacy`, `/delete-account`, `/join/GYAN1234`.
+- `GET /api/practice/round`, `POST /api/practice/check`, `GET /api/scorecard/:matchId/:playerId.png`.
+- Sentry: set SENTRY_DSN. The privacy page is a DRAFT: set SUPPORT_EMAIL and have it reviewed before publishing.
+- Rules: two players may play the same word and both score; a player cannot repeat a word in one match; ties share a rank.

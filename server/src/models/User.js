@@ -11,6 +11,7 @@ const schema = new Schema({
   emailVerified: { type: Boolean, default: false },
   role: { type: String, enum: ['user', 'admin'], default: 'user' },
   avatarUrl: { type: String, default: '' },
+  banned: { type: Boolean, default: false },            // set to true in MongoDB Atlas to ban a player
   stats: { games: { type: Number, default: 0 }, wins: { type: Number, default: 0 }, points: { type: Number, default: 0 } },
   sessions: [{ _id: false, tokenHash: String, device: String, createdAt: Date, expiresAt: Date }],
 }, { timestamps: true });

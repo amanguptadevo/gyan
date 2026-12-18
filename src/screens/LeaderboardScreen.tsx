@@ -1,7 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, View } from 'react-native';
+import { Text } from '../components/Text';
 import { api, errText } from '../api';
-import { Btn, Card, Header, Screen } from '../components/ui';
+import Medal from '../components/Medal';
+import { StateBox } from '../components/States';
+import { Card, Header, Screen } from '../components/ui';
 import { useApp } from '../state';
 import { C } from '../theme';
 import type { LeaderRow } from '../types';
@@ -26,15 +29,12 @@ export default function LeaderboardScreen() {
           data={rows}
           keyExtractor={r => r.id}
           contentContainerStyle={{ flexGrow: 1 }}
-          ListEmptyComponent={
-            <View style={{ alignItems: 'center', marginTop: 30 }}>
-              <Text style={{ color: err ? C.red : C.muted, textAlign: 'center' }}>{err || 'No ranked games yet. Play a game with your account to appear here.'}</Text>
-              <Btn label="Retry" variant="ghost" small onPress={load} style={{ marginTop: 14, paddingHorizontal: 30 }} />
-            </View>
-          }
+          ListEmptyComponent={err
+            ? <StateBox tone="error" icon="cloud-offline-outline" title="Could not load the leaderboard" text={err} action="Retry" onAction={() => { setRows(null); load(); }} />
+            : <StateBox icon="trophy-outline" title="No ranked games yet" text="Play a game with your account to appear here." action="Refresh" onAction={() => { setRows(null); load(); }} />}
           renderItem={({ item, index }) => (
             <Card style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', borderColor: item.id === user?.id ? C.gold : C.line }}>
-              <Text style={{ width: 40, color: index < 3 ? C.gold : C.muted, fontSize: 20, fontWeight: '900' }}>{index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : index + 1}</Text>
+              <View style={{ width: 40 }}><Medal rank={index + 1} /></View>
               <View style={{ flex: 1 }}>
                 <Text style={{ color: C.text, fontWeight: '800', fontSize: 16 }} numberOfLines={1}>{item.name}</Text>
                 <Text style={{ color: C.muted, fontSize: 12 }}>{item.games} games · {item.wins} wins</Text>

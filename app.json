@@ -4,6 +4,7 @@
     "slug": "gyan26",
     "version": "1.0.0",
     "orientation": "portrait",
+    "scheme": "gyan26",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0b1437",
@@ -12,12 +13,31 @@
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0b1437"
+        "backgroundColor": "#0b1437",
+        "monochromeImage": "./assets/adaptive-icon-mono.png"
       },
       "softwareKeyboardLayoutMode": "resize"
     },
     "plugins": [
-      ["expo-build-properties", { "android": { "usesCleartextTraffic": true } }]
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 240,
+          "backgroundColor": "#0b1437",
+          "resizeMode": "contain"
+        }
+      ],
+      "expo-audio",
+      "expo-font"
     ]
   }
 }

@@ -45,4 +45,8 @@ async function top(n = 50) {
   return [...mem.values()].filter(u => u.stats.games > 0).sort((a, b) => b.stats.points - a.stats.points).slice(0, n)
     .map(u => ({ id: u.id, name: u.username, avatarUrl: u.avatarUrl, ...u.stats }));
 }
-module.exports = { create, findById, findByEmail, findByUsername, findByIdentifier, update, addSession, removeSession, clearSessions, incStats, top };
+async function remove(id) {
+  if (usingMongo()) return M().deleteOne({ id });
+  mem.delete(id);
+}
+module.exports = { remove, create, findById, findByEmail, findByUsername, findByIdentifier, update, addSession, removeSession, clearSessions, incStats, top };

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '../components/Text';
 import { api, errText, getBase, saveBase } from '../api';
 import { Btn, Card, Field, Screen, TriBar } from '../components/ui';
 import { useApp } from '../state';

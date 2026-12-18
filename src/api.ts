@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { LeaderRow, User } from './types';
+import type { LeaderRow, PracticeCheck, PracticeRound, User } from './types';
 
 // Set EXPO_PUBLIC_SERVER_URL when building (see README). The player can also change it on the sign-in screen.
 export const DEFAULT_URL = (process.env.EXPO_PUBLIC_SERVER_URL || 'http://10.0.2.2:3000').replace(/\/+$/, '');
@@ -45,8 +45,13 @@ const MSG: Record<string, string> = {
   round_not_active: 'This round is not active.',
   already_submitted: 'You already sent a word this round.',
   unauthorized: 'Please sign in again.',
+  too_many_tries: 'Too many tries this round.',
+  name_not_allowed: 'That name is not allowed. Please choose another.',
+  banned: 'This account has been suspended.',
   network: 'Cannot reach the server. Check your internet and the server address.',
 };
+export const scorecardUrl = (matchId: string, playerId: string) => `${base}/api/scorecard/${encodeURIComponent(matchId)}/${encodeURIComponent(playerId)}.png`;
+export const joinUrl = (code: string) => `${base}/join/${encodeURIComponent(code)}`;
 export const errText = (code?: string) => MSG[code || ''] || 'Something went wrong. Please try again.';
 
 async function request<T>(path: string, body?: unknown, authToken?: string): Promise<T> {
@@ -83,4 +88,6 @@ export const api = {
   resetPassword: (email: string, otp: string, password: string) => request<{ ok: true }>('/api/auth/reset-password', { email, otp, password }),
   guest: (name: string) => request<Session>('/api/auth/guest', { name }),
   leaderboard: () => request<LeaderRow[]>('/api/leaderboard'),
+  practiceRound: () => request<PracticeRound>('/api/practice/round'),
+  practiceCheck: (word: string, letter: string, values: Record<string, number>) => request<PracticeCheck>('/api/practice/check', { word, letter, values }),
 };

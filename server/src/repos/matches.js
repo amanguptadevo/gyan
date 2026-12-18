@@ -17,4 +17,13 @@ async function forPlayer(playerId, limit = 20) {              // match history f
   if (usingMongo()) return (await M().find({ 'final.id': playerId }).sort({ date: -1 }).limit(limit).select('-history').lean()).map(pick);
   return mem.filter(m => m.final.some(f => f.id === playerId)).sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, limit).map(pick);
 }
-module.exports = { create, findByMatchId, setCertificateUrl, forPlayer };
+// Account deletion: keep the match (other players' history), but remove this player's name from it.
+async function anonymize(playerId) {
+  const ANON = 'Deleted player';
+  if (usingMongo()) {
+    await M().updateMany({ 'final.id': playerId }, { $set: { 'final.$[f].name': ANON, 'final.$[f].certificateUrl': null } }, { arrayFilters: [{ 'f.id': playerId }] });
+    return M().updateMany({ 'history.results.playerId': playerId }, { $set: { 'history.$[].results.$[r].name': ANON } }, { arrayFilters: [{ 'r.playerId': playerId }] }).catch(() => {});
+  }
+  for (const x of mem) for (const f of x.final) if (f.id === playerId) { f.name = ANON; f.certificateUrl = null; }
+}
+module.exports = { anonymize, create, findByMatchId, setCertificateUrl, forPlayer };

@@ -1,12 +1,17 @@
 import React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleProp, StyleSheet, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
+import { Text } from './Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { useApp } from '../state';
 import { C, LEVEL_COLOR } from '../theme';
+import { FONT } from './Text';
 import { levelLabel } from '../constants';
 
 export function Screen({ children, scroll = false, style }: { children: React.ReactNode; scroll?: boolean; style?: StyleProp<ViewStyle> }) {
   const i = useSafeAreaInsets();
-  const pad = { paddingTop: i.top + 8, paddingBottom: i.bottom + 12 };
+  const { offline } = useApp();      // the Reconnecting banner already covers the status bar area
+  const pad = { paddingTop: (offline ? 0 : i.top) + 8, paddingBottom: i.bottom + 12 };
   if (scroll) {
     return (
       <ScrollView style={s.fill} contentContainerStyle={[s.body, pad, style]} keyboardShouldPersistTaps="handled">
@@ -31,7 +36,7 @@ export function Header({ title, onBack, right }: { title: string; onBack?: () =>
   return (
     <View style={s.header}>
       {onBack ? (
-        <Pressable onPress={onBack} hitSlop={12} style={s.backBtn}><Text style={s.backTxt}>‹</Text></Pressable>
+        <Pressable onPress={onBack} hitSlop={12} style={s.backBtn}><Ionicons name="chevron-back" size={24} color={C.text} /></Pressable>
       ) : <View style={{ width: 40 }} />}
       <Text style={s.headerTitle} numberOfLines={1}>{title}</Text>
       <View style={{ minWidth: 40, alignItems: 'flex-end' }}>{right}</View>
@@ -39,8 +44,9 @@ export function Header({ title, onBack, right }: { title: string; onBack?: () =>
   );
 }
 
-type BtnProps = { label: string; onPress: () => void; variant?: 'primary' | 'ghost' | 'danger' | 'green'; disabled?: boolean; loading?: boolean; style?: StyleProp<ViewStyle>; small?: boolean };
-export function Btn({ label, onPress, variant = 'primary', disabled, loading, style, small }: BtnProps) {
+type IconName = React.ComponentProps<typeof Ionicons>['name'];
+type BtnProps = { icon?: IconName; label: string; onPress: () => void; variant?: 'primary' | 'ghost' | 'danger' | 'green'; disabled?: boolean; loading?: boolean; style?: StyleProp<ViewStyle>; small?: boolean };
+export function Btn({ icon, label, onPress, variant = 'primary', disabled, loading, style, small }: BtnProps) {
   const bg = variant === 'primary' ? C.gold : variant === 'green' ? C.green : variant === 'danger' ? C.red : 'transparent';
   const fg = variant === 'primary' ? C.dark : C.text;
   const off = disabled || loading;
@@ -49,7 +55,12 @@ export function Btn({ label, onPress, variant = 'primary', disabled, loading, st
       onPress={off ? undefined : onPress}
       style={({ pressed }) => [s.btn, small && { paddingVertical: 10 }, { backgroundColor: bg, opacity: off ? 0.45 : pressed ? 0.85 : 1 },
         variant === 'ghost' && { borderWidth: 1.5, borderColor: C.line }, style]}>
-      {loading ? <ActivityIndicator color={fg} /> : <Text style={[s.btnTxt, { color: fg }, small && { fontSize: 15 }]}>{label}</Text>}
+      {loading ? <ActivityIndicator color={fg} /> : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {icon && <Ionicons name={icon} size={small ? 18 : 22} color={fg} />}
+          <Text style={[s.btnTxt, { color: fg }, small && { fontSize: 15 }]}>{label}</Text>
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -99,8 +110,7 @@ const s = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: 14, minHeight: 40 },
   headerTitle: { flex: 1, textAlign: 'center', color: C.text, fontSize: 20, fontWeight: '800' },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
-  backTxt: { color: C.text, fontSize: 28, marginTop: -4 },
-  btn: { borderRadius: 14, paddingVertical: 15, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
+    btn: { borderRadius: 14, paddingVertical: 15, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
   btnTxt: { fontSize: 17, fontWeight: '800', letterSpacing: 0.3 },
   card: { backgroundColor: C.card, borderRadius: 18, padding: 14, borderWidth: 1, borderColor: C.line },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -108,7 +118,7 @@ const s = StyleSheet.create({
   chipOn: { backgroundColor: C.gold, borderColor: C.gold },
   chipTxt: { color: C.text, fontWeight: '700', fontSize: 15 },
   label: { color: C.muted, fontSize: 13, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8, marginTop: 16, marginBottom: 8 },
-  input: { backgroundColor: C.bg2, borderRadius: 12, borderWidth: 1.5, borderColor: C.line, color: C.text, fontSize: 17, paddingHorizontal: 14, paddingVertical: 12 },
+  input: { backgroundColor: C.bg2, borderRadius: 12, borderWidth: 1.5, borderColor: C.line, color: C.text, fontSize: 17, paddingHorizontal: 14, paddingVertical: 12, fontFamily: FONT.medium },
   badge: { borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
   badgeTxt: { fontSize: 12, fontWeight: '800' },
 });

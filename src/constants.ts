@@ -28,4 +28,19 @@ export const REASON: Record<string, string> = {
   duplicate: 'You already used this word',
   not_in_dictionary: 'Not a valid English word',
   no_submission: 'No word sent',
+  too_many_tries: 'Too many tries this round',
+};
+
+// Live message shown under the word while typing (rejected words and dictionary checks).
+export const liveMessage = (reason: string, letter: string, minLen: number, maxLen: number | null): string => {
+  switch (reason) {
+    case 'missing_letter': return `Word must contain ${letter}`;
+    case 'too_short': return `Needs ${minLen}+ letters at this level`;
+    case 'too_long': return `Max ${maxLen ?? 99} letters at this level`;
+    case 'not_in_dictionary': return 'Not in the dictionary';
+    case 'duplicate': return 'You already used this word';
+    case 'letters_only': return 'Use letters only';
+    case 'too_many_tries': return 'Too many tries this round';
+    default: return REASON[reason] ?? 'Not accepted';
+  }
 };

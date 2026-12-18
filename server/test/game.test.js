@@ -10,7 +10,7 @@ const post = (p, b) => fetch(base() + p, { method: 'POST', headers: { 'content-t
 const once = (s, ev) => new Promise(r => s.once(ev, r));
 const emit = (s, ev, d) => new Promise(r => s.emit(ev, d, r));
 const WORDS = ['FINE', 'FISH', 'FLOWER', 'FOREST', 'FRIEND', 'PAINT', 'STONE', 'HOUSE', 'WATER', 'PLANT', 'QUIET', 'JUMP', 'ZONE', 'ANTS', 'BEAR', 'EXAM', 'VOICE', 'KING', 'YELLOW', 'DUSK', 'BLUE', 'GLOW', 'WIND', 'COLD'];
-const pick = (letter, values, level = 'school') => WORDS.find(w => engine.validateAndScore({ word: w, letter, values, level }).ok) || 'zzz';
+const pick = (letter, values, level = 'school', used = []) => WORDS.find(w => engine.validateAndScore({ word: w, letter, values, level, alreadyUsed: used }).ok) || engine.bestWord({ letter, values, level }).word;
 
 async function client(name) {
   const g = await post('/api/auth/guest', { name });
@@ -20,9 +20,10 @@ async function client(name) {
 }
 // Auto-play: submit a valid word every round
 function autoplay(s, level) {
+  const used = [];                                   // never repeat a word (a repeat is rejected and the round waits)
   s.on('room:update', st => {
     const me = st.players.find(p => p.id && p.connected && s.__name === p.name);
-    if (st.phase === 'playing' && me && !me.submitted) emit(s, 'round:submit', { word: pick(st.letter, st.values, level) });
+    if (st.phase === 'playing' && me && !me.submitted) { const w = pick(st.letter, st.values, level, used); used.push(w); emit(s, 'round:submit', { word: w }); }
   });
 }
 

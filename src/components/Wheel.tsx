@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, View } from 'react-native';
 import Svg, { Circle, G, Path, Polygon, Text as SText } from 'react-native-svg';
 import { C } from '../theme';
+import { FONT } from './Text';
+import { buzz, play } from '../sound';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 const SLICE = 360 / 26;
@@ -16,6 +18,11 @@ function wedge(c: number, r0: number, r1: number, d0: number, d1: number) {
   return `M${x0} ${y0}A${r1} ${r1} 0 0 1 ${x1} ${y1}L${x2} ${y2}A${r0} ${r0} 0 0 0 ${x3} ${y3}Z`;
 }
 
+// Ease-out quartic: fast start, long slow crawl at the end (like a real wheel losing speed).
+const easeOut = (t: number) => 1 - Math.pow(1 - t, 4);
+// Time (0..1) at which the wheel has turned `frac` of its total angle: the inverse of easeOut.
+const timeAt = (frac: number) => 1 - Math.pow(1 - frac, 0.25);
+
 interface Props {
   size: number;
   values: Record<string, number>;
@@ -29,17 +36,33 @@ interface Props {
 
 export default function Wheel({ size, values, letter, finalAngle, durationMs, runKey, still, onDone }: Props) {
   const rot = useRef(new Animated.Value(0)).current;
+  const ptr = useRef(new Animated.Value(0)).current;      // pointer flick, in degrees
   const [stopped, setStopped] = useState(!!still);
   const doneRef = useRef(onDone); doneRef.current = onDone;
 
   useEffect(() => {
     if (still) { rot.setValue(finalAngle); setStopped(true); return; }
-    rot.setValue(0); setStopped(false);
-    const anim = Animated.timing(rot, {
-      toValue: finalAngle, duration: durationMs, easing: Easing.bezier(0.2, 0.7, 0.1, 1), useNativeDriver: true,
-    });
+    rot.setValue(0); ptr.setValue(0); setStopped(false);
+    const anim = Animated.timing(rot, { toValue: finalAngle, duration: durationMs, easing: easeOut, useNativeDriver: true });
     anim.start(({ finished }) => { if (finished) { setStopped(true); doneRef.current?.(); } });
-    return () => anim.stop();
+
+    // One tick every time a slice edge passes the pointer. Times come from the easing curve, so they slow down with the wheel.
+    const total = Math.floor(finalAngle / SLICE);
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    let lastAt = 0, lastSound = -1e9;
+    for (let k = 1; k <= total; k++) {
+      const at = timeAt((k * SLICE) / finalAngle) * durationMs;
+      const gap = at - lastAt; lastAt = at;
+      timers.push(setTimeout(() => {
+        const now = Date.now();
+        // the pointer is pushed to the right by the peg, then springs back; a slower tick pushes it further
+        ptr.stopAnimation();
+        ptr.setValue(-(6 + Math.min(1, gap / 180) * 24));
+        Animated.spring(ptr, { toValue: 0, friction: 4, tension: 220, useNativeDriver: true }).start();
+        if (now - lastSound >= 45) { lastSound = now; play('tick'); if (total - k < 12) buzz.tick(); }
+      }, at));
+    }
+    return () => { anim.stop(); timers.forEach(clearTimeout); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runKey]);
 
@@ -55,8 +78,8 @@ export default function Wheel({ size, values, letter, finalAngle, durationMs, ru
       <G key={L}>
         <Path d={wedge(c, rIn, R, d0, d1)} fill={fill} stroke="#0b1437" strokeWidth={1.5} />
         <G rotation={mid} origin={`${c}, ${c}`}>
-          <SText x={c} y={c - R * 0.86 + size * 0.026} fontSize={size * 0.066} fontWeight="bold" fill={ink} textAnchor="middle">{L}</SText>
-          <SText x={c} y={c - R * 0.6 + size * 0.018} fontSize={size * 0.046} fontWeight="bold" fill={ink} textAnchor="middle">{values[L]}</SText>
+          <SText x={c} y={c - R * 0.86 + size * 0.026} fontSize={size * 0.066} fontFamily={FONT.extrabold} fill={ink} textAnchor="middle">{L}</SText>
+          <SText x={c} y={c - R * 0.6 + size * 0.018} fontSize={size * 0.046} fontFamily={FONT.bold} fill={ink} textAnchor="middle">{values[L]}</SText>
         </G>
       </G>
     );
@@ -72,14 +95,16 @@ export default function Wheel({ size, values, letter, finalAngle, durationMs, ru
           <Circle cx={c} cy={c} r={R + 2} fill="#0b1437" stroke={C.gold} strokeWidth={3} />
           {slices}
           <Circle cx={c} cy={c} r={rIn} fill="#0b1437" stroke={C.gold} strokeWidth={3} />
-          <SText x={c} y={c - 2} fontSize={size * 0.062} fontWeight="bold" fill={C.gold} textAnchor="middle">GYAN</SText>
-          <SText x={c} y={c + size * 0.06} fontSize={size * 0.062} fontWeight="bold" fill={C.gold} textAnchor="middle">26</SText>
+          <SText x={c} y={c - 2} fontSize={size * 0.062} fontFamily={FONT.extrabold} fill={C.gold} textAnchor="middle">GYAN</SText>
+          <SText x={c} y={c + size * 0.06} fontSize={size * 0.062} fontFamily={FONT.extrabold} fill={C.gold} textAnchor="middle">26</SText>
         </Svg>
       </Animated.View>
       {/* fixed pointer; it does not rotate */}
-      <Svg width={38} height={ptrH} style={{ position: 'absolute', top: 0 }}>
-        <Polygon points={`1,1 37,1 19,${ptrH - 1}`} fill={C.red} stroke="#ffffff" strokeWidth={2} />
-      </Svg>
+      <Animated.View style={{ position: 'absolute', top: 0, width: 38, height: ptrH, transformOrigin: 'center top', transform: [{ rotate: ptr.interpolate({ inputRange: [-40, 40], outputRange: ['-40deg', '40deg'] }) }] }}>
+        <Svg width={38} height={ptrH}>
+          <Polygon points={`1,1 37,1 19,${ptrH - 1}`} fill={C.red} stroke="#ffffff" strokeWidth={2} />
+        </Svg>
+      </Animated.View>
     </View>
   );
 }

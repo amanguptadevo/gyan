@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Alert, View } from 'react-native';
+import { Text } from '../components/Text';
 import { errText } from '../api';
 import { Btn, Card, Chips, Header, Label, Screen } from '../components/ui';
 import { effectiveSeconds, LEVELS, LevelKey, ROUNDS, SECONDS } from '../constants';

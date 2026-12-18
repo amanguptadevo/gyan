@@ -4,7 +4,14 @@ const crypto = require('crypto');
 const users = require('../repos/users');
 const otp = require('../services/otp.service');
 const tokens = require('../services/token.service');
+const matches = require('../repos/matches');
+const otps = require('../repos/otps');
+const cloud = require('../services/cloudinary.service');
+const { isOffensive } = require('../profanity');
 const { authLimiter, otpLimiter } = require('../middleware/limits');
+
+const RESERVED = /^(admin|administrator|support|moderator|mod|staff|official|gyan ?26?|system)$/i;
+const nameAllowed = n => !isOffensive(n) && !RESERVED.test(String(n).trim());
 
 const USERNAME = /^[A-Za-z0-9_ ]{3,20}$/, EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const fail = (res, status, error) => res.status(status).json({ error });
@@ -18,6 +25,7 @@ router.use(authLimiter);
 router.post('/register', async (req, res) => {
   const username = clean(req.body.username), email = clean(req.body.email).toLowerCase(), password = String(req.body.password || '');
   if (!USERNAME.test(username) || !EMAIL.test(email) || password.length < 8) return fail(res, 400, 'invalid_input');
+  if (!nameAllowed(username)) return fail(res, 400, 'name_not_allowed');
   const byName = await users.findByUsername(username), byMail = await users.findByEmail(email);
   if (byMail?.emailVerified) return fail(res, 409, 'email_taken');
   if (byName && byName.id !== byMail?.id) return fail(res, 409, 'name_taken');
@@ -49,6 +57,7 @@ router.post('/login', async (req, res) => {
   const u = await users.findByIdentifier(clean(req.body.identifier || req.body.username || req.body.email));
   const ok = u && (await bcrypt.compare(String(req.body.password || ''), u.passwordHash));
   if (!ok) return fail(res, 401, 'wrong_credentials');
+  if (u.banned) return fail(res, 403, 'banned');
   if (!u.emailVerified) { await otp.issue({ to: u.email, name: u.username, purpose: 'verify' }).catch(() => {}); return res.status(403).json({ error: 'email_not_verified', email: u.email }); }
   res.json(await session(u, req));
 });
@@ -57,6 +66,7 @@ router.post('/login', async (req, res) => {
 router.post('/refresh', async (req, res) => {
   const r = await tokens.rotate(String(req.body.refreshToken || ''));
   if (!r) return fail(res, 401, 'unauthorized');
+  if (r.user.banned) { await tokens.revoke(r.user.id, r.refreshToken); return fail(res, 403, 'banned'); }
   res.json({ token: r.token, refreshToken: r.refreshToken, user: publicUser(r.user) });
 });
 router.post('/logout', async (req, res) => {
@@ -82,8 +92,25 @@ router.post('/reset-password', otpLimiter, async (req, res) => {
 
 // Guest: no email, no database record, no leaderboard
 router.post('/guest', (req, res) => {
-  const name = String(req.body?.name || '').replace(/[^A-Za-z0-9_ ]/g, '').slice(0, 20) || 'Guest' + Math.floor(Math.random() * 9000 + 1000);
+  const typed = String(req.body?.name || '').replace(/[^A-Za-z0-9_ ]/g, '').slice(0, 20);
+  if (typed && !nameAllowed(typed)) return fail(res, 400, 'name_not_allowed');
+  const name = typed || 'Guest' + Math.floor(Math.random() * 9000 + 1000);
   const u = { id: 'g_' + crypto.randomUUID(), name, guest: true };
   res.json({ token: tokens.signAccess(u), user: u });
+});
+
+// 6) Delete my account (Google Play requires this, also reachable from the web page /delete-account).
+//    Needs the password, so nobody else can delete an account. Removes the account, its sessions, codes, avatar and certificates.
+//    Match history stays for the other players, with this player's name replaced by "Deleted player".
+router.post('/delete-account', async (req, res) => {
+  const u = await users.findByIdentifier(clean(req.body.identifier || req.body.email));
+  const ok = u && (await bcrypt.compare(String(req.body.password || ''), u.passwordHash));
+  if (!ok) return fail(res, 401, 'wrong_credentials');
+  const mine = await matches.forPlayer(u.id, 1000);
+  await cloud.deleteUserAssets(u.id, mine.filter(m => m.certificateUrl).map(m => m.matchId));
+  await matches.anonymize(u.id);
+  await otps.removeAllFor(u.email);
+  await users.remove(u.id);
+  res.json({ ok: true });
 });
 module.exports = router;

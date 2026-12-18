@@ -4,12 +4,19 @@ const engine = require('./engine');
 const matches = require('./repos/matches');
 const users = require('./repos/users');
 const cloud = require('./services/cloudinary.service');
+const reports = require('./repos/reports');
+const monitoring = require('./monitoring');
+const { isOffensive } = require('./profanity');
 const { certificatePNG } = require('./certificate');
 
 const LEVEL_KEYS = Object.keys(engine.LEVELS);
 const MAX_PLAYERS = 10;
 const DEFAULTS = { rounds: 10, seconds: 60, level: 'school', maxPlayers: 4, passcode: '', name: '' };
 const rooms = new Map();
+const AUTO_SUBMIT_DRAFT = true;   // a word typed but not sent is submitted when time ends or the player drops
+const MAX_TRIES_PER_ROUND = 40;   // word checks + submits, stops dictionary guessing
+const REPORT_REASONS = ['offensive_name', 'offensive_room', 'cheating', 'harassment', 'other'];
+const reported = new Set(), reportCount = new Map();
 const T = process.env.GYAN_FAST ? 0.02 : 1;   // tests run fast
 const sleep = ms => new Promise(r => setTimeout(r, ms * T));
 
@@ -70,7 +77,14 @@ module.exports = function attach(io) {
     setImmediate(() => { feedQueued = false; io.to('rooms-feed').emit('rooms:changed', listRooms()); });
   }
   const sync = r => { emit(r, 'room:update', publicState(r)); pushList(); };
-  const dropRoom = r => { clearTimeout(r.timer); rooms.delete(r.code); pushList(); };
+  const dropRoom = r => { clearTimeout(r.timer); clearTimeout(r.dropTimer); rooms.delete(r.code); pushList(); };
+  // If the host is gone, the next connected player becomes host (works in the lobby, in a game and after it).
+  function ensureHost(r) {
+    const h = r.players.get(r.host);
+    if (h && h.connected) return;
+    const next = [...r.players.values()].find(p => p.connected);
+    if (next) r.host = next.id;
+  }
 
   function normalize(mode, input, base = DEFAULTS) {
     const s = { ...base, ...input };
@@ -80,6 +94,7 @@ module.exports = function attach(io) {
     s.maxPlayers = mode === 'single' ? 1 : Math.min(MAX_PLAYERS, Math.max(2, Math.floor(+s.maxPlayers) || DEFAULTS.maxPlayers));
     s.passcode = mode === 'single' ? '' : String(s.passcode || '').trim().slice(0, 12);
     s.name = String(s.name || '').replace(/[^\w .'-]/g, '').trim().slice(0, 24);
+    if (isOffensive(s.name)) throw new Error('name_not_allowed');
     return s;
   }
 
@@ -96,7 +111,7 @@ module.exports = function attach(io) {
     if (!p) {
       if (r.phase !== 'lobby') throw new Error('game_already_started');
       if (r.players.size >= r.settings.maxPlayers) throw new Error('room_full');
-      p = { id: user.id, name: user.name, guest: !!user.guest, ready: false, total: 0, words: [], submittedThisRound: false, current: null };
+      p = { id: user.id, name: user.name, guest: !!user.guest, ready: false, total: 0, words: [], submittedThisRound: false, current: null, draft: '', tries: 0 };
       r.players.set(user.id, p);
     }
     p.connected = true; p.socketId = socket.id;   // reconnect restores the same player
@@ -129,6 +144,15 @@ module.exports = function attach(io) {
     if (!c.length || c.every(p => p.submittedThisRound)) r.finish();
   }
 
+  // Any crash inside a game is logged and reported, and the players get a message instead of a frozen room.
+  function startGame(r) {
+    runGame(r).catch(e => {
+      console.error('[game crash]', r.code, e);
+      monitoring.capture(e, { room: r.code, round: r.round });
+      emit(r, 'game:error', { message: 'game_crashed' }); dropRoom(r);
+    });
+  }
+
   async function runGame(r) {
     r.phase = 'countdown'; sync(r);
     for (const n of [3, 2, 1]) { emit(r, 'game:countdown', { n }); await sleep(1000); }
@@ -139,7 +163,7 @@ module.exports = function attach(io) {
       r.round = i;
       r.letter = engine.pickLetter(r.usedLetters); r.usedLetters.push(r.letter);
       r.values = engine.makeRoundValues();                        // new numbers for every letter, every round
-      for (const p of r.players.values()) { p.submittedThisRound = false; p.current = null; }
+      for (const p of r.players.values()) { p.submittedThisRound = false; p.current = null; p.draft = ''; p.tries = 0; }
 
       // 1. Server decides the letter, its number and the exact wheel stop; all phones animate to it.
       r.phase = 'spinning'; r.endsAt = null;
@@ -151,18 +175,25 @@ module.exports = function attach(io) {
       // 2. Players build words until the timer ends or every connected player has submitted.
       const secs = Math.max(15, r.settings.seconds + engine.LEVELS[r.settings.level].bonusSeconds);
       r.phase = 'playing'; r.endsAt = Date.now() + secs * 1000; sync(r);
-      await new Promise(res => { r.finish = res; r.timer = setTimeout(res, secs * 1000); maybeFinishRound(r); });
+      await new Promise(res => { r.finish = res; r.timer = setTimeout(res, secs * 1000 * T); maybeFinishRound(r); });
       clearTimeout(r.timer); r.finish = null;
 
       // 3. Close submissions, score on the server, publish results.
+      //    Fair play: a word that was typed but not sent (time ran out, or the phone dropped) still counts.
       r.phase = 'result'; r.endsAt = null;
       const results = [...r.players.values()].map(p => {
+        let auto = false;
+        if (!p.current && AUTO_SUBMIT_DRAFT && p.draft) {
+          p.current = engine.validateAndScore({ word: p.draft, letter: r.letter, values: r.values, level: r.settings.level, alreadyUsed: p.words });
+          auto = true;
+        }
         const res = p.current || { ok: false, reason: 'no_submission', word: '', points: 0, breakdown: [] };
         p.total += res.points; if (res.ok) p.words.push(res.word);
-        return { playerId: p.id, name: p.name, ...res, total: p.total };
+        return { playerId: p.id, name: p.name, ...res, auto, total: p.total };
       });
-      r.history.push({ round: i, letter: r.letter, values: r.values, results });
-      emit(r, 'round:result', { round: i, letter: r.letter, value: r.values[r.letter], results,
+      const best = engine.bestWord({ letter: r.letter, values: r.values, level: r.settings.level });   // what was possible this round
+      r.history.push({ round: i, letter: r.letter, values: r.values, results, best });
+      emit(r, 'round:result', { round: i, letter: r.letter, value: r.values[r.letter], results, best,
         ranking: engine.rank([...r.players.values()]).map(x => ({ id: x.id, name: x.name, total: x.total, rank: x.rank })) });
       sync(r); await sleep(5000);
     }
@@ -177,7 +208,7 @@ module.exports = function attach(io) {
       date, final, history: r.history }).catch(e => console.error('[match save]', e.message));
     afterMatch({ matchId, mode: r.mode, code: r.code, date, final });
     r.phase = 'final'; emit(r, 'game:final', { matchId, mode: r.mode, ranking: final }); sync(r);
-    setTimeout(() => dropRoom(r), 10 * 60 * 1000).unref();
+    r.dropTimer = setTimeout(() => dropRoom(r), 10 * 60 * 1000); r.dropTimer.unref();
   }
 
   io.on('connection', socket => {
@@ -200,7 +231,7 @@ module.exports = function attach(io) {
       const mode = d.mode === 'single' ? 'single' : 'multi';
       freeUser(user, socket);
       const r = createRoom(user, mode, d.settings); addPlayer(r, user, socket);
-      if (mode === 'single') { r.players.get(user.id).ready = true; setTimeout(() => runGame(r), 300); }
+      if (mode === 'single') { r.players.get(user.id).ready = true; setTimeout(() => startGame(r), 300); }
       sync(r); return { code: r.code };
     }));
 
@@ -229,20 +260,67 @@ module.exports = function attach(io) {
       const r = roomOf(); if (!r || r.phase !== 'lobby') throw new Error('not_allowed');
       r.players.get(user.id).ready = !!d.ready; sync(r);
       const all = [...r.players.values()];
-      if (all.length >= 2 && all.every(p => p.ready && p.connected)) runGame(r);
+      if (all.length >= 2 && all.every(p => p.ready && p.connected)) startGame(r);
       return {};
     }));
 
+    // Check a word without sending it: the app shows "Not in the dictionary" while the player is still typing.
+    const triesLeft = p => { p.tries++; return p.tries <= MAX_TRIES_PER_ROUND; };
+    socket.on('word:check', guard(d => {
+      const r = roomOf(); const p = r && r.players.get(user.id);
+      if (!r || !p || r.phase !== 'playing') throw new Error('round_not_active');
+      if (!triesLeft(p)) throw new Error('too_many_tries');
+      const v = engine.validateAndScore({ word: d.word, letter: r.letter, values: r.values, level: r.settings.level, alreadyUsed: p.words });
+      return { word: v.word, valid: v.ok, reason: v.reason, points: v.points, letter: r.letter, minLen: v.minLen, maxLen: v.maxLen };
+    }));
+
+    // The app tells the server what is typed so far. It is only used if the round ends before the player sends it.
+    socket.on('round:draft', guard(d => {
+      const r = roomOf(); const p = r && r.players.get(user.id);
+      if (r && p && r.phase === 'playing' && !p.submittedThisRound) p.draft = String(d.word || '').replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 30);
+      return {};
+    }));
+
+    // A valid word is final. A rejected word is not: the player sees why, and can try again before the timer ends.
     socket.on('round:submit', guard(d => {
       const r = roomOf(); const p = r && r.players.get(user.id);
       if (!r || r.phase !== 'playing') throw new Error('round_not_active');
       if (p.submittedThisRound) throw new Error('already_submitted');
-      p.current = engine.validateAndScore({ word: d.word, letter: r.letter, values: r.values, level: r.settings.level, alreadyUsed: p.words });
-      p.submittedThisRound = true;
+      if (!triesLeft(p)) throw new Error('too_many_tries');
+      const v = engine.validateAndScore({ word: d.word, letter: r.letter, values: r.values, level: r.settings.level, alreadyUsed: p.words });
+      if (!v.ok) return { word: v.word, valid: false, locked: false, reason: v.reason, points: 0, breakdown: [], letter: r.letter, minLen: v.minLen, maxLen: v.maxLen };
+      p.current = v; p.submittedThisRound = true;
       sync(r);
       maybeFinishRound(r);
       // Feedback to the submitter only; others see just "submitted" until the round ends.
-      return { word: p.current.word, valid: p.current.ok, reason: p.current.reason, points: p.current.points, breakdown: p.current.breakdown };
+      return { word: v.word, valid: true, locked: true, reason: v.reason, points: v.points, breakdown: v.breakdown };
+    }));
+
+    // Report a player (offensive name, cheating, harassment). Reports are saved for review in MongoDB.
+    socket.on('player:report', guard(d => {
+      const r = roomOf(); const target = r && r.players.get(String(d.playerId || ''));
+      if (!r || !target || target.id === user.id) throw new Error('not_allowed');
+      const reason = REPORT_REASONS.includes(d.reason) ? d.reason : 'other';
+      const key = user.id + '>' + target.id;
+      const n = (reportCount.get(user.id) || 0) + 1; reportCount.set(user.id, n);
+      if (n > 20) throw new Error('too_many_requests');
+      if (reported.has(key)) return {};                 // same answer, no duplicate rows
+      reported.add(key);
+      reports.create({ reporterId: user.id, reporterName: user.name, reportedId: target.id, reportedName: target.name, reason,
+        note: String(d.note || '').slice(0, 200), roomCode: r.code, roomName: r.name }).catch(e => monitoring.capture(e));
+      return {};
+    }));
+
+    // Play again in the same room: everybody still connected goes back to the lobby with fresh scores.
+    socket.on('room:rematch', guard(() => {
+      const r = roomOf(); if (!r || r.phase !== 'final') throw new Error('not_allowed');
+      clearTimeout(r.dropTimer);
+      for (const [id, p] of [...r.players]) if (!p.connected) r.players.delete(id);
+      for (const p of r.players.values()) Object.assign(p, { ready: false, total: 0, words: [], submittedThisRound: false, current: null, draft: '', tries: 0 });
+      ensureHost(r);
+      Object.assign(r, { phase: 'lobby', round: 0, letter: null, values: null, endsAt: null, usedLetters: [], history: [] });
+      if (r.mode === 'single') { r.players.get(user.id).ready = true; setTimeout(() => startGame(r), 300); }
+      sync(r); return {};
     }));
 
     socket.on('room:leave', guard(() => {
@@ -251,7 +329,8 @@ module.exports = function attach(io) {
       else {
         socket.leave(r.code); socket.data.room = null;
         const p = r.players.get(user.id); if (p) p.connected = false;
-        sync(r); maybeFinishRound(r);
+        if (!connectedPlayers(r).length && r.phase === 'final') return dropRoom(r), {};
+        ensureHost(r); sync(r); maybeFinishRound(r);
       }
       return {};
     }));
@@ -263,7 +342,7 @@ module.exports = function attach(io) {
         p.ready = false;
         setTimeout(() => { if (!p.connected && r.phase === 'lobby' && r.players.get(user.id) === p) removeFromLobby(r, user.id); }, 30000).unref();
       }
-      sync(r); maybeFinishRound(r);
+      ensureHost(r); sync(r); maybeFinishRound(r);
     });
   });
   return { rooms };

@@ -4,7 +4,14 @@ const words = require('an-array-of-english-words');
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
-const DICTIONARY = new Set(words.filter(w => /^[a-z]{2,}$/.test(w)).map(w => w.toUpperCase()));
+const { isBlockedWord } = require('./profanity');
+
+// Cleaned word list: letters only, 2+ letters, offensive words removed (see profanity.js and data/blocked-words.js).
+const DICTIONARY = new Set(words.filter(w => /^[a-z]{2,}$/.test(w) && !isBlockedWord(w)).map(w => w.toUpperCase()));
+
+// Words grouped by the letters they contain, so "best possible word" is fast.
+const BY_LETTER = Object.fromEntries(LETTERS.map(l => [l, []]));
+for (const w of DICTIONARY) for (const l of new Set(w)) BY_LETTER[l].push(w);
 
 // Level rules. Placeholder: word length stands in for difficulty until a
 // frequency-tagged dictionary is supplied. Level never changes letter values.
@@ -43,7 +50,8 @@ function scoreWord(word, values) {
 // Returns { ok, reason, word, points, breakdown }
 function validateAndScore({ word, letter, values, level = 'school', alreadyUsed = [] }) {
   const w = String(word || '').trim().toUpperCase();
-  const fail = reason => ({ ok: false, reason, word: w, points: 0, breakdown: [] });
+  const lvl = LEVELS[level] || LEVELS.school;
+  const fail = reason => ({ ok: false, reason, word: w, points: 0, breakdown: [], letter, minLen: lvl.minLen, maxLen: Number.isFinite(lvl.maxLen) ? lvl.maxLen : null });
   if (!w) return fail('empty');
   if (!/^[A-Z]+$/.test(w)) return fail('letters_only');
   if (!w.includes(letter)) return fail('missing_letter');
@@ -54,6 +62,18 @@ function validateAndScore({ word, letter, values, level = 'school', alreadyUsed 
   if (!DICTIONARY.has(w)) return fail('not_in_dictionary');
   const breakdown = [...w].map(ch => ({ ch, value: values[ch] }));
   return { ok: true, reason: 'valid', word: w, points: scoreWord(w, values), breakdown };
+}
+
+// Highest-scoring dictionary word for this round's letter, within the level's length limits.
+function bestWord({ letter, values, level = 'school' }) {
+  const lv = LEVELS[level] || LEVELS.school;
+  let best = null, bestPts = -1;
+  for (const w of BY_LETTER[letter] || []) {
+    if (w.length < lv.minLen || w.length > lv.maxLen) continue;
+    let pts = 0; for (let i = 0; i < w.length; i++) pts += values[w[i]];
+    if (pts > bestPts) { bestPts = pts; best = w; }
+  }
+  return best ? { word: best, points: bestPts } : null;
 }
 
 // Competition ranking: equal scores share a rank (1,2,2,4).
@@ -75,4 +95,4 @@ function spinPlan(letter, spins = 5) {
   return { index: idx, finalAngle, durationMs: 4500 };
 }
 
-module.exports = { LETTERS, LEVELS, DICTIONARY, pickLetter, makeRoundValues, scoreWord, validateAndScore, rank, spinPlan };
+module.exports = { LETTERS, LEVELS, DICTIONARY, pickLetter, makeRoundValues, scoreWord, validateAndScore, bestWord, rank, spinPlan };

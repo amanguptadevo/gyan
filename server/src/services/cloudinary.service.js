@@ -13,4 +13,11 @@ const uploadAvatar = async (buf, userId) => (await uploadBuffer(buf, { folder: '
   transformation: [{ width: 256, height: 256, crop: 'fill', gravity: 'face' }, { quality: 'auto', fetch_format: 'auto' }] })).secure_url;
 const uploadCertificate = async (buf, matchId, playerId) => (await uploadBuffer(buf, { folder: 'gyan26/certificates', public_id: `${matchId}_${playerId}` })).secure_url;
 
-module.exports = { enabled, uploadAvatar, uploadCertificate };
+const destroy = id => cloudinary.uploader.destroy(id, { resource_type: 'image', invalidate: true }).catch(() => {});
+// Account deletion: remove the avatar and every certificate stored for this player.
+async function deleteUserAssets(userId, matchIds = []) {
+  if (!enabled()) return;
+  await destroy(`gyan26/avatars/${userId}`);
+  for (const id of matchIds) await destroy(`gyan26/certificates/${id}_${userId}`);
+}
+module.exports = { enabled, uploadAvatar, uploadCertificate, deleteUserAssets };
