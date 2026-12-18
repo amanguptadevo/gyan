@@ -1,16 +1,27 @@
-name: Build Android APK
+name: Build Android (APK + AAB)
 
 on:
   push:
     branches: [main, master]
   workflow_dispatch:
 
+# Settings > Secrets and variables > Actions
+#   Variables: SERVER_URL (required), SENTRY_ORG, SENTRY_PROJECT (optional)
+#   Secrets:   EXPO_PUBLIC_SENTRY_DSN (optional, the app's own Sentry project)
+#              SENTRY_AUTH_TOKEN (optional: only then are source maps uploaded)
+#              ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+#                (your own release keystore: see README "Release signing". Without them the build is signed with a debug key and cannot go to the Play Store)
+
 jobs:
-  apk:
+  build:
     runs-on: ubuntu-latest
     env:
-      # Set this in GitHub: Settings > Secrets and variables > Actions > Variables > SERVER_URL
+      SERVER_URL: ${{ vars.SERVER_URL }}
       EXPO_PUBLIC_SERVER_URL: ${{ vars.SERVER_URL }}
+      EXPO_PUBLIC_SENTRY_DSN: ${{ secrets.EXPO_PUBLIC_SENTRY_DSN }}
+      SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+      SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+      VERSION_CODE: ${{ github.run_number }}      # the Play Store needs a higher number for every upload
       CI: 'true'
     steps:
       - uses: actions/checkout@v4
@@ -25,18 +36,45 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Check the server address
+        run: |
+          if [ -z "$SERVER_URL" ]; then echo "::error::Set the repository variable SERVER_URL (Settings > Secrets and variables > Actions > Variables)"; exit 1; fi
+
       - name: Install packages
         run: npm ci
 
       - name: Type check
         run: npx tsc --noEmit
 
+      - name: Decide on signing and Sentry upload
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SENTRY_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "GYAN_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+            echo "SIGNED=true" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No release keystore secret. Building with the debug key: fine for testing, not for the Play Store."
+          fi
+          # source maps are uploaded to Sentry only when an auth token is set
+          if [ -n "$SENTRY_TOKEN" ]; then
+            echo "SENTRY_AUTH_TOKEN=$SENTRY_TOKEN" >> "$GITHUB_ENV"
+          else
+            echo "SENTRY_DISABLE_AUTO_UPLOAD=true" >> "$GITHUB_ENV"
+          fi
+
       - name: Generate the Android project
         run: npx expo prebuild --platform android --no-install
 
-      - name: Build release APK
+      - name: Build release APK and AAB
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon
+        env:
+          GYAN_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          GYAN_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          GYAN_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease bundleRelease --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -44,3 +82,14 @@ jobs:
           name: gyan26-apk
           path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+
+      - name: Upload AAB (for the Play Store)
+        uses: actions/upload-artifact@v4
+        with:
+          name: gyan26-aab
+          path: android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+
+      - name: Remind about signing
+        if: env.SIGNED != 'true'
+        run: echo "::warning::This AAB is signed with the debug key and will be rejected by the Play Store."
