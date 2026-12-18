@@ -5,13 +5,17 @@ import { errText } from '../api';
 import { Ionicons } from '@expo/vector-icons';
 import { StateBox } from '../components/States';
 import { Btn, Card, Field, Header, LevelBadge, Screen } from '../components/ui';
+import { SkeletonList } from '../components/Skeleton';
+import { useT } from '../i18n';
 import { useApp } from '../state';
 import { C } from '../theme';
 import type { LiveRoom } from '../types';
 
 export default function MultiScreen() {
   const { back, go, send, socket, connected, openRoom, route } = useApp();
+  const t = useT();
   const [rooms, setRooms] = useState<LiveRoom[]>([]);
+  const [loaded, setLoaded] = useState(false);          // first list received (until then: skeleton cards)
   const [joinCode, setJoinCode] = useState('');
   const [ask, setAsk] = useState<{ code: string; name: string } | null>(null);
   const [pass, setPass] = useState('');
@@ -29,7 +33,7 @@ export default function MultiScreen() {
     const onChange = (l: LiveRoom[]) => setRooms(l);
     socket.on('rooms:changed', onChange);
     setListErr(false);
-    send<{ rooms: LiveRoom[] }>('rooms:subscribe').then(r => setRooms(r.rooms)).catch(() => setListErr(true));
+    send<{ rooms: LiveRoom[] }>('rooms:subscribe').then(r => { setRooms(r.rooms); setLoaded(true); }).catch(() => { setListErr(true); setLoaded(true); });
     return () => { socket.off('rooms:changed', onChange); send('rooms:unsubscribe').catch(() => {}); };
   }, [socket, connected, send, tries]);
 
@@ -63,7 +67,7 @@ export default function MultiScreen() {
             <Text style={{ color: C.muted, flex: 1 }}>{item.rounds} rounds · {item.seconds}s · host {item.host}</Text>
             <Text style={{ color: full ? C.red : C.gold, fontWeight: '800' }}>{item.players}/{item.maxPlayers}</Text>
           </View>
-          <Text style={{ color: playing ? C.orange : C.green, fontWeight: '800', fontSize: 12, marginTop: 6 }}>
+          <Text style={{ color: playing ? C.orange : C.green, fontWeight: '800', fontSize: 13, marginTop: 6 }}>
             {playing ? 'GAME IN PROGRESS' : full ? 'ROOM FULL' : 'WAITING FOR PLAYERS · TAP TO JOIN'}
           </Text>
         </Card>
@@ -73,19 +77,20 @@ export default function MultiScreen() {
 
   return (
     <Screen>
-      <Header title="Multiplayer" onBack={back} />
-      <Btn icon="add-circle" label="CREATE ROOM" onPress={() => go('create')} />
+      <Header title={t('multi')} onBack={back} />
+      <Btn icon="add-circle" label={t('create_room')} onPress={() => go('create')} />
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
         <Field placeholder="Room ID, e.g. GYAN1024" value={joinCode} onChangeText={t => setJoinCode(t.toUpperCase())} autoCapitalize="characters" autoCorrect={false} style={{ flex: 1 }} />
-        <Btn label="JOIN" variant="green" small disabled={joinCode.trim().length < 4} loading={busy} onPress={() => join(joinCode.trim())} style={{ alignSelf: 'stretch' }} />
+        <Btn label={t('join')} variant="green" small disabled={joinCode.trim().length < 4} loading={busy} onPress={() => join(joinCode.trim())} style={{ alignSelf: 'stretch' }} />
       </View>
 
-      <Text style={{ color: C.muted, fontSize: 13, fontWeight: '700', letterSpacing: 0.8, marginTop: 20, marginBottom: 8 }}>LIVE ROOMS ({rooms.length})</Text>
+      <Text style={{ color: C.muted, fontSize: 13, fontWeight: '700', letterSpacing: 0.8, marginTop: 20, marginBottom: 8 }}>{t('live_rooms')} ({rooms.length})</Text>
       <FlatList
         data={rooms}
         keyExtractor={r => r.code}
         renderItem={renderRoom}
         ListEmptyComponent={
+          !loaded && connected ? <SkeletonList rows={4} height={92} /> :
           !connected ? <StateBox tone="error" icon="cloud-offline-outline" title="No connection" text="Cannot reach the server. Check your internet and the server address." action="Retry" onAction={retry} />
           : listErr ? <StateBox tone="error" icon="alert-circle-outline" title="Could not load rooms" text="Something went wrong while loading the live rooms." action="Retry" onAction={retry} />
           : <StateBox icon="people-outline" title="No rooms yet" text="Create one and others can join it from here." action="Create a room" onAction={() => go('create')} />

@@ -11,11 +11,16 @@ import { shareImage } from '../share';
 import { buzz, play } from '../sound';
 import PlayerMenu from '../components/PlayerMenu';
 import { useDisplayName } from '../blocked';
+import { ReactionBar, ReactionFeed } from '../components/Reactions';
+import { useSecondsLeft } from '../hooks';
+import { useT } from '../i18n';
 import { useApp } from '../state';
 import { C } from '../theme';
 
 export default function FinalView() {
-  const { room, final, user, go, leaveRoom, rematch } = useApp();
+  const { room, final, user, go, leaveRoom, rematch, serverOffset } = useApp();
+  const t = useT();
+  const secsLeft = useSecondsLeft(room?.rematch?.endsAt ?? null, serverOffset);
   const [busy, setBusy] = useState<'share' | 'again' | null>(null);
   const dn = useDisplayName();
 
@@ -28,7 +33,10 @@ export default function FinalView() {
 
   if (!room || !user) return null;
   const solo = room.mode === 'single';
-  const stillHere = room.players.filter(p => p.connected).length;
+  const by = room.rematch?.by ?? [];
+  const iVoted = by.includes(user.id);
+  const open = !solo && by.length > 0;                  // somebody tapped: the play-again window is open
+  const total = room.players.filter(p => p.connected).length;
 
   async function shareCard() {
     if (!final) return;
@@ -46,7 +54,7 @@ export default function FinalView() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Screen scroll>
-        <Header title="Game Over" />
+        <Header title={t('game_over')} />
         <View style={{ alignItems: 'center', marginBottom: 16 }}>
           {solo || !me ? <Ionicons name="sparkles" size={64} color={C.gold} /> : <Medal rank={me.rank} size={72} />}
           <Text style={{ color: C.gold, fontSize: 28, fontWeight: '900', marginTop: 4 }}>
@@ -63,20 +71,32 @@ export default function FinalView() {
           <Card key={r.id} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', borderColor: r.id === user.id ? C.gold : C.line }}>
             <View style={{ width: 44, alignItems: 'flex-start' }}><Medal rank={r.rank} /></View>
             <Text style={{ flex: 1, color: C.text, fontWeight: '800', fontSize: 16 }} numberOfLines={1}>{dn(r.id, r.name, user.id)}{r.id === user.id ? ' (you)' : ''}</Text>
+            {open && by.includes(r.id) && <Ionicons name="refresh-circle" size={22} color={C.green} style={{ marginRight: 8 }} />}
             <CountUp value={r.total} duration={1200} style={{ color: C.gold, fontWeight: '900', fontSize: 20 }} />
             <PlayerMenu id={r.id} name={r.name} />
           </Card>
         ))}
 
+        <ReactionFeed />
+        <ReactionBar />
         <View style={{ flex: 1, minHeight: 20 }} />
+        {open && (
+          <Card style={{ marginBottom: 10, borderColor: C.green, alignItems: 'center' }}>
+            <Text style={{ color: C.text, fontWeight: '800', fontSize: 16, textAlign: 'center' }}>{t('play_again_prompt')}</Text>
+            <Text style={{ color: C.green, fontWeight: '900', fontSize: 30, marginTop: 2 }}>{secsLeft}s</Text>
+            <Text style={{ color: C.muted, fontSize: 13, textAlign: 'center' }}>
+              {by.length} of {total} ready. {iVoted ? 'Waiting for the others...' : 'Tap PLAY AGAIN to stay in the room.'} Players who do not tap leave when the time ends.
+            </Text>
+          </Card>
+        )}
         {me?.certificate ? (
-          <Btn icon="school" label="VIEW CERTIFICATE" onPress={() => go('certificate', { path: me.certificate })} />
+          <Btn icon="school" label={t('view_cert')} onPress={() => go('certificate', { path: me.certificate })} />
         ) : !solo && (
           <Text style={{ color: C.muted, textAlign: 'center', marginBottom: 6 }}>Certificates are given to places 1, 2 and 3.</Text>
         )}
-        <Btn icon="share-social-outline" label="SHARE RESULT CARD" variant="ghost" onPress={shareCard} loading={busy === 'share'} disabled={!final} style={{ marginTop: 10 }} />
-        <Btn icon="refresh" label={solo ? 'PLAY AGAIN' : `REMATCH${stillHere > 1 ? ` (${stillHere} here)` : ''}`} variant="green" onPress={again} loading={busy === 'again'} style={{ marginTop: 10 }} />
-        <Btn label="Back to Home" variant="ghost" onPress={leaveRoom} style={{ marginTop: 10 }} />
+        <Btn icon="share-social-outline" label={t('share_result')} variant="ghost" onPress={shareCard} loading={busy === 'share'} disabled={!final} style={{ marginTop: 10 }} />
+        <Btn icon="refresh" label={solo ? 'PLAY AGAIN' : iVoted ? 'WAITING FOR OTHERS' : t('rematch')} variant="green" onPress={again} loading={busy === 'again'} disabled={iVoted} style={{ marginTop: 10 }} />
+        <Btn label={t('home')} variant="ghost" onPress={leaveRoom} style={{ marginTop: 10 }} />
       </Screen>
       {podium && <Confetti />}
     </View>

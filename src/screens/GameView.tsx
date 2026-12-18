@@ -14,23 +14,14 @@ import { Btn, Card, LevelBadge, Screen } from '../components/ui';
 import { effectiveSeconds, LEVEL_LEN, liveMessage, REASON } from '../constants';
 import PlayerMenu from '../components/PlayerMenu';
 import { useDisplayName } from '../blocked';
+import { ReactionBar, ReactionFeed } from '../components/Reactions';
+import { useSecondsLeft } from '../hooks';
+import { useT } from '../i18n';
 import { useApp } from '../state';
 import { C } from '../theme';
 import type { Feedback, SubmitReply, WordCheck } from '../types';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
-
-function useSecondsLeft(endsAt: number | null, offset: number) {
-  const [t, setT] = useState(0);
-  useEffect(() => {
-    if (!endsAt) { setT(0); return; }
-    const tick = () => setT(Math.max(0, Math.ceil((endsAt - (Date.now() + offset)) / 1000)));
-    tick();
-    const id = setInterval(tick, 250);
-    return () => clearInterval(id);
-  }, [endsAt, offset]);
-  return t;
-}
 
 function Pulse({ text, color }: { text: string; color: string }) {
   const sc = useRef(new Animated.Value(1.8)).current;
@@ -45,6 +36,7 @@ export default function GameView() {
   const { room, spin, countdown, result, feedback, setFeedback, send, serverOffset, user, confirmLeave } = useApp();
   const { width } = useWindowDimensions();
   const dn = useDisplayName();
+  const t = useT();
   useKeepAwake('gyan-game');        // the screen stays on while a game is running
   const [word, setWord] = useState('');
   const [sending, setSending] = useState(false);
@@ -53,10 +45,12 @@ export default function GameView() {
   const [rejected, setRejected] = useState<{ word: string; msg: string } | null>(null);   // last rejected submit
   const [checksOff, setChecksOff] = useState(false);                    // server said too_many_tries
   const lastDraft = useRef('');
+  const rtt = useRef(350);          // how long the last dictionary check took (ms): slow network => wait longer before asking
+  const checks = useRef(0);        // dictionary checks used this round (the server allows 40 checks + submits)
   const secsLeft = useSecondsLeft(room?.endsAt ?? null, serverOffset);
 
   const round = room?.round ?? 0;
-  useEffect(() => { setWord(''); setSpinDone(false); setCheck(null); setRejected(null); setChecksOff(false); lastDraft.current = ''; }, [round]);
+  useEffect(() => { setWord(''); setSpinDone(false); setCheck(null); setRejected(null); setChecksOff(false); lastDraft.current = ''; checks.current = 0; }, [round]);
 
   const values = room?.values ?? spin?.values ?? null;
   const letter = room?.letter ?? spin?.letter ?? null;
@@ -92,12 +86,17 @@ export default function GameView() {
   useEffect(() => {
     if (!playing || locked || checksOff || !clean || local) return;
     let live = true;
-    const t = setTimeout(() => {
+    // wait a little longer when the network is slow (about 1.2x the last round-trip, between 250 and 800 ms)
+    const wait = Math.max(250, Math.min(800, Math.round(rtt.current * 1.2)));
+    const timer = setTimeout(() => {
+      if (checks.current >= 32) { setChecksOff(true); return; }      // keep a few tries for submitting
+      checks.current += 1;
+      const t0 = Date.now();
       send<WordCheck>('word:check', { word: clean })
-        .then(r => { if (live) setCheck(r); })
+        .then(r => { rtt.current = Math.round(rtt.current * 0.5 + (Date.now() - t0) * 0.5); if (live) setCheck(r); })
         .catch(e => { if (live && e instanceof Error && e.message === 'too_many_tries') setChecksOff(true); });
-    }, 350);
-    return () => { live = false; clearTimeout(t); };
+    }, wait);
+    return () => { live = false; clearTimeout(timer); };
   }, [clean, local, playing, locked, checksOff, send]);
 
   // countdown beeps 3-2-1, then GO
@@ -138,11 +137,11 @@ export default function GameView() {
         <Ionicons name="close" size={22} color={C.muted} />
       </Pressable>
       <View style={{ flex: 1 }}>
-        <Text style={{ color: C.text, fontWeight: '800', fontSize: 16 }}>Round {round > 0 ? round : '-'} / {room.settings.rounds}</Text>
+        <Text style={{ color: C.text, fontWeight: '800', fontSize: 16 }}>{t('round')} {round > 0 ? round : '-'} / {room.settings.rounds}</Text>
         <View style={{ flexDirection: 'row', marginTop: 2 }}><LevelBadge level={room.settings.level} /></View>
       </View>
       <View style={{ alignItems: 'flex-end' }}>
-        <Text style={{ color: C.muted, fontSize: 11, fontWeight: '700' }}>YOUR SCORE</Text>
+        <Text style={{ color: C.muted, fontSize: 13, fontWeight: '700' }}>{t('your_score')}</Text>
         <CountUp value={me?.total ?? 0} style={{ color: C.gold, fontSize: 26, fontWeight: '900' }} />
       </View>
     </View>
@@ -185,9 +184,14 @@ export default function GameView() {
         </View>
 
         {room.players.length > 1 && (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8, justifyContent: 'center' }}>
+          <Text style={{ color: C.muted, fontWeight: '800', fontSize: 13, textAlign: 'center', marginTop: 8 }}>
+            {t('submitted_count', { m: room.players.filter(p => p.submitted).length, n: room.players.length })}
+          </Text>
+        )}
+        {room.players.length > 1 && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4, justifyContent: 'center' }}>
             {room.players.map(p => (
-              <Text key={p.id} style={{ color: p.submitted ? C.green : C.muted, fontWeight: '700', fontSize: 11, backgroundColor: C.card, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8 }} numberOfLines={1}>
+              <Text key={p.id} style={{ color: p.submitted ? C.green : C.muted, fontWeight: '700', fontSize: 13, backgroundColor: C.card, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8 }} numberOfLines={1}>
                 {p.submitted ? <Ionicons name="checkmark" size={11} color={C.green} /> : null}{p.submitted ? ' ' : ''}{dn(p.id, p.name, user?.id)}
               </Text>
             ))}
@@ -210,7 +214,7 @@ export default function GameView() {
         {!feedback && (
           <>
             <Keyboard values={values} letter={letter} onKey={typeKey} onBackspace={backspace} onClear={() => setWord('')} disabled={sending || secsLeft <= 0} />
-            <Btn label="SUBMIT WORD" onPress={submit} loading={sending} disabled={!clean || !!problem || secsLeft <= 0} style={{ marginTop: 10 }} />
+            <Btn label={t('submit')} onPress={submit} loading={sending} disabled={!clean || !!problem || secsLeft <= 0} style={{ marginTop: 10 }} />
           </>
         )}
       </View>
@@ -223,7 +227,7 @@ export default function GameView() {
         {result && <Text style={{ color: C.muted, textAlign: 'center', marginBottom: 12 }}>Letter {result.letter} = {result.value} points</Text>}
         {result?.best && (
           <Card style={{ marginBottom: 10, borderColor: C.gold, alignItems: 'center' }}>
-            <Text style={{ color: C.muted, fontSize: 12, fontWeight: '700', letterSpacing: 0.8 }}>BEST POSSIBLE WORD</Text>
+            <Text style={{ color: C.muted, fontSize: 13, fontWeight: '700', letterSpacing: 0.8 }}>BEST COMMON WORD</Text>
             <Text style={{ color: C.gold, fontSize: 24, fontWeight: '900', letterSpacing: 2, marginTop: 2 }}>{result.best.word}</Text>
             <Text style={{ color: C.muted, marginTop: 2 }}>{result.best.points} points</Text>
           </Card>
@@ -240,14 +244,16 @@ export default function GameView() {
             </Text>
             {r.auto && r.word !== '' && (
               <View style={{ alignSelf: 'flex-start', marginTop: 6, borderWidth: 1, borderColor: C.orange, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 }}>
-                <Text style={{ color: C.orange, fontSize: 11, fontWeight: '800' }}>AUTO-SUBMITTED · time ran out</Text>
+                <Text style={{ color: C.orange, fontSize: 13, fontWeight: '800' }}>AUTO-SUBMITTED · time ran out</Text>
               </View>
             )}
-            {r.ok && <Text style={{ color: C.muted, fontSize: 12, marginTop: 4 }}>{r.breakdown.map(b => `${b.ch}${b.value}`).join(' + ')} = {r.points}</Text>}
-            <View style={{ flexDirection: 'row', marginTop: 4 }}><Text style={{ color: C.muted, fontSize: 12 }}>Total: </Text><CountUp value={r.total} style={{ color: C.muted, fontSize: 12 }} /></View>
+            {r.ok && <Text style={{ color: C.muted, fontSize: 13, marginTop: 4 }}>{r.breakdown.map(b => `${b.ch}${b.value}`).join(' + ')} = {r.points}</Text>}
+            <View style={{ flexDirection: 'row', marginTop: 4 }}><Text style={{ color: C.muted, fontSize: 13 }}>Total: </Text><CountUp value={r.total} style={{ color: C.muted, fontSize: 13 }} /></View>
           </Card>
         ))}
-        <Text style={{ color: C.muted, textAlign: 'center', marginTop: 8 }}>{round >= room.settings.rounds ? 'Final results coming up...' : 'Next round starting soon...'}</Text>
+        <ReactionFeed />
+        <ReactionBar />
+        <Text style={{ color: C.muted, textAlign: 'center', marginTop: 10 }}>{round >= room.settings.rounds ? 'Final results coming up...' : 'Next round starting soon...'}</Text>
       </>
     );
   } else {
@@ -266,7 +272,7 @@ function FeedbackCard({ fb }: { fb: Feedback }) {
       <Text style={{ color: C.muted, textAlign: 'center', marginTop: 4 }}>
         {fb.valid ? fb.breakdown.map(b => `${b.ch}${b.value}`).join(' + ') + ' = ' + fb.points : REASON[fb.reason] ?? 'Not accepted'}
       </Text>
-      <Text style={{ color: C.muted, textAlign: 'center', marginTop: 8, fontSize: 12 }}>Word locked in. Waiting for the round to end...</Text>
+      <Text style={{ color: C.muted, textAlign: 'center', marginTop: 8, fontSize: 13 }}>Word locked in. Waiting for the round to end...</Text>
     </Card>
   );
 }

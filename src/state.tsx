@@ -4,7 +4,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { io, Socket } from 'socket.io-client';
 import { api, errText, getBase, loadBase, Session } from './api';
 import { report, setMonitoringUser } from './monitoring';
-import type { Feedback, FinalEvent, RoomState, RoundResultEvent, SpinEvent, User } from './types';
+import { isBlocked } from './blocked';
+import type { Feedback, FinalEvent, Reaction, RoomState, RoundResultEvent, SpinEvent, User } from './types';
 
 export type RouteName = 'home' | 'single' | 'multi' | 'create' | 'room' | 'certificate' | 'leaderboard' | 'howto' | 'rules' | 'settings';
 export interface Route { name: RouteName; params?: any }
@@ -34,6 +35,8 @@ interface Ctx {
   rematch: () => Promise<void>;
   confirmLeave: () => void;
   deleteAccount: (password: string) => Promise<void>;
+  reactions: Reaction[];         // recent quick reactions from other players (newest last)
+  react: (key: string) => Promise<void>;
 }
 
 // gyan26://join/CODE (app link) or https://server/join/CODE (shared link) -> room ID
@@ -60,6 +63,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [final, setFinal] = useState<FinalEvent | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [serverOffset, setServerOffset] = useState(0);
+  const [reactions, setReactions] = useState<Reaction[]>([]);
+  const reactId = useRef(0);
   const [pendingJoin, setPendingJoin] = useState<string | null>(null);
   const leaving = useRef(false);
   const stackRef = useRef(stack); stackRef.current = stack;
@@ -95,7 +100,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => { setMonitoringUser(user?.id ?? null); }, [user?.id]);
 
   const clearGame = useCallback(() => {
-    setRoom(null); setSpin(null); setCountdown(null); setResult(null); setFinal(null); setFeedback(null);
+    setReactions([]); setRoom(null); setSpin(null); setCountdown(null); setResult(null); setFinal(null); setFeedback(null);
   }, []);
 
   const signIn = useCallback(async (s: Session) => {
@@ -155,6 +160,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (r.phase === 'lobby') { setResult(null); setFinal(null); setSpin(null); setFeedback(null); setCountdown(null); }   // new lobby (e.g. after a rematch): forget the last match
       setRoom(r);
     });
+    s.on('room:reaction', (d: { playerId: string; name: string; key: string }) => {
+      if (isBlocked(d.playerId)) return;                       // muted players are not shown
+      const id = ++reactId.current;
+      setReactions(l => [...l.slice(-3), { id, playerId: d.playerId, name: d.name, key: d.key }]);
+      setTimeout(() => setReactions(l => l.filter(x => x.id !== id)), 4000);
+    });
     s.on('game:countdown', (d: { n: number }) => setCountdown(d.n));
     s.on('game:go', () => setCountdown(0));
     s.on('round:spin', (d: SpinEvent) => { setCountdown(null); setResult(null); setFeedback(null); setSpin(d); });
@@ -204,6 +215,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       { text: 'Leave', style: 'destructive', onPress: () => { leaveRoom(); } },
     ]);
   }, [leaveRoom]);
+
+  const react = useCallback(async (key: string) => { await send('room:react', { key }); }, [send]);
 
   const rematch = useCallback(async () => { await send('room:rematch'); }, [send]);
 
@@ -255,7 +268,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [back, confirmLeave]);
 
   return (
-    <AppCtx.Provider value={{ ready, user, signIn, signOut, route, go, back, socket, connected, offline, send, room, spin, countdown, result, final, feedback, setFeedback, serverOffset, openRoom, leaveRoom, rematch, confirmLeave, deleteAccount }}>
+    <AppCtx.Provider value={{ ready, user, signIn, signOut, route, go, back, socket, connected, offline, send, room, spin, countdown, result, final, feedback, setFeedback, serverOffset, openRoom, leaveRoom, rematch, confirmLeave, deleteAccount, reactions, react }}>
       {children}
     </AppCtx.Provider>
   );

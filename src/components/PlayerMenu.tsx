@@ -43,7 +43,7 @@ export default function PlayerMenu({ id, name }: { id: string; name: string }) {
 
   return (
     <>
-      <Pressable onPress={() => setOpen('menu')} hitSlop={10} accessibilityLabel={`Options for ${name}`} style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}>
+      <Pressable onPress={() => setOpen('menu')} hitSlop={10} accessibilityLabel={`Options for ${name}`} style={{ width: 44, height: 44, marginRight: -8, alignItems: 'center', justifyContent: 'center' }}>
         <Ionicons name="ellipsis-vertical" size={20} color={C.muted} />
       </Pressable>
       <Modal visible={open !== null} transparent animationType="fade" onRequestClose={close}>
@@ -89,7 +89,7 @@ function Row({ icon, label, hint, onPress }: { icon: IconName; label: string; hi
       <Ionicons name={icon} size={22} color={C.gold} />
       <View style={{ flex: 1 }}>
         <Text style={{ color: C.text, fontWeight: '800', fontSize: 16 }}>{label}</Text>
-        {!!hint && <Text style={{ color: C.muted, fontSize: 12 }}>{hint}</Text>}
+        {!!hint && <Text style={{ color: C.muted, fontSize: 13 }}>{hint}</Text>}
       </View>
     </Pressable>
   );

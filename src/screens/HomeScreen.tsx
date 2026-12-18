@@ -4,6 +4,7 @@ import { Text } from '../components/Text';
 import { Ionicons } from '@expo/vector-icons';
 import { setSoundOn, useSoundOn } from '../sound';
 import { Avatar, Btn, Card, Screen, TriBar } from '../components/ui';
+import { useT } from '../i18n';
 import { useApp } from '../state';
 import { C } from '../theme';
 
@@ -25,6 +26,7 @@ function Tile({ icon, title, sub, color, onPress }: { icon: IconName; title: str
 
 export default function HomeScreen() {
   const { user, go, signOut, connected } = useApp();
+  const t = useT();
   const soundOn = useSoundOn();
   if (!user) return null;
 
@@ -34,18 +36,15 @@ export default function HomeScreen() {
         <Avatar name={user.name} size={46} />
         <View style={{ flex: 1 }}>
           <Text style={{ color: C.text, fontSize: 18, fontWeight: '800' }} numberOfLines={1}>{user.name}</Text>
-          <Text style={{ color: user.guest ? C.orange : C.green, fontSize: 12, fontWeight: '700' }}>
+          <Text style={{ color: user.guest ? C.orange : C.green, fontSize: 13, fontWeight: '700' }}>
             {user.guest ? 'GUEST' : 'PLAYER'}  ·  {connected ? 'online' : 'offline'}
           </Text>
         </View>
-        <Pressable onPress={() => setSoundOn(!soundOn)} hitSlop={10} accessibilityLabel={soundOn ? 'Mute sound' : 'Turn sound on'} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable onPress={() => setSoundOn(!soundOn)} hitSlop={10} accessibilityLabel={soundOn ? 'Mute sound' : 'Turn sound on'} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name={soundOn ? 'volume-high' : 'volume-mute'} size={20} color={soundOn ? C.gold : C.muted} />
         </Pressable>
-        <Pressable onPress={() => go('settings')} hitSlop={10} accessibilityLabel="Settings" style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable onPress={() => go('settings')} hitSlop={10} accessibilityLabel="Settings" style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="settings-outline" size={20} color={C.text} />
-        </Pressable>
-        <Pressable onPress={signOut} hitSlop={10} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: C.card }}>
-          <Text style={{ color: C.muted, fontWeight: '700' }}>{user.guest ? 'Sign in' : 'Logout'}</Text>
         </Pressable>
       </View>
 
@@ -55,21 +54,22 @@ export default function HomeScreen() {
       </View>
 
       <View style={{ gap: 14 }}>
-        <Tile icon="person" title="Single Player" sub="Play alone and earn a certificate" color={C.gold} onPress={() => go('single')} />
-        <Tile icon="people" title="Multiplayer" sub="Join a live room or create your own" color={C.orange} onPress={() => go('multi')} />
-        <Tile icon="trophy" title="Leaderboard" sub="See the top players" color="#7fb6ff" onPress={() => go('leaderboard')} />
+        <Tile icon="person" title={t('single')} sub={t('single_sub')} color={C.gold} onPress={() => go('single')} />
+        <Tile icon="people" title={t('multi')} sub={t('multi_sub')} color={C.orange} onPress={() => go('multi')} />
+        <Tile icon="trophy" title={t('leaderboard')} sub={t('leader_sub')} color="#7fb6ff" onPress={() => go('leaderboard')} />
       </View>
 
       {user.guest && (
         <Card style={{ marginTop: 18 }}>
           <Text style={{ color: C.text, fontWeight: '700' }}>Playing as a guest</Text>
           <Text style={{ color: C.muted, marginTop: 4, fontSize: 13 }}>Create an account to appear on the leaderboard.</Text>
+          <Btn label={t('sign_in')} variant="ghost" small onPress={signOut} style={{ marginTop: 10 }} />
         </Card>
       )}
 
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
-        <Btn icon="help-circle-outline" label="How to play" variant="ghost" onPress={() => go('howto')} style={{ flex: 1 }} />
-        <Btn icon="document-text-outline" label="Rules" variant="ghost" onPress={() => go('rules')} style={{ flex: 1 }} />
+        <Btn icon="help-circle-outline" label={t('how_to')} variant="ghost" onPress={() => go('howto')} style={{ flex: 1 }} />
+        <Btn icon="document-text-outline" label={t('rules')} variant="ghost" onPress={() => go('rules')} style={{ flex: 1 }} />
       </View>
     </Screen>
   );

@@ -7,6 +7,8 @@ import { Btn, Card, Field, Header, Screen } from '../components/ui';
 import { errText, getBase, privacyUrl } from '../api';
 import { unblockPlayer, useBlocked } from '../blocked';
 import { setSoundOn, useSoundOn } from '../sound';
+import { useT } from '../i18n';
+import { setPrefs, usePrefs } from '../prefs';
 import { useApp } from '../state';
 import { C } from '../theme';
 
@@ -15,7 +17,9 @@ const Label = ({ children }: { children: React.ReactNode }) => (
 );
 
 export default function SettingsScreen() {
-  const { back, user, deleteAccount } = useApp();
+  const { back, user, deleteAccount, signOut } = useApp();
+  const t = useT();
+  const prefs = usePrefs();
   const soundOn = useSoundOn();
   const blocked = useBlocked();
   const [askDelete, setAskDelete] = useState(false);
@@ -40,13 +44,31 @@ export default function SettingsScreen() {
 
   return (
     <Screen scroll>
-      <Header title="Settings" onBack={back} />
+      <Header title={t('settings')} onBack={back} />
+
+      <Label>{t('language').toUpperCase()}</Label>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {([['en', 'English'], ['hi', 'हिन्दी']] as const).map(([k, label]) => (
+          <Pressable key={k} onPress={() => setPrefs({ lang: k })} accessibilityRole="button"
+            style={{ flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 14, borderWidth: 1.5, borderColor: prefs.lang === k ? C.gold : C.line, backgroundColor: prefs.lang === k ? C.gold : C.card }}>
+            <Text style={{ color: prefs.lang === k ? C.dark : C.text, fontWeight: '800', fontSize: 16 }}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Card style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Ionicons name="text-outline" size={24} color={prefs.largeText ? C.gold : C.muted} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: C.text, fontWeight: '800', fontSize: 16 }}>{t('large_text')}</Text>
+          <Text style={{ color: C.muted, fontSize: 13 }}>Also follows your phone's text size</Text>
+        </View>
+        <Switch value={prefs.largeText} onValueChange={v => setPrefs({ largeText: v })} trackColor={{ true: C.gold, false: C.line }} thumbColor="#ffffff" accessibilityLabel="Larger text switch" />
+      </Card>
 
       <Label>SOUND</Label>
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Ionicons name={soundOn ? 'volume-high' : 'volume-mute'} size={24} color={soundOn ? C.gold : C.muted} />
         <View style={{ flex: 1 }}>
-          <Text style={{ color: C.text, fontWeight: '800', fontSize: 16 }}>Sound and vibration</Text>
+          <Text style={{ color: C.text, fontWeight: '800', fontSize: 16 }}>{t('sound')}</Text>
           <Text style={{ color: C.muted, fontSize: 13 }}>Wheel ticks, countdown, results</Text>
         </View>
         <Switch value={soundOn} onValueChange={setSoundOn} trackColor={{ true: C.gold, false: C.line }} thumbColor="#ffffff" accessibilityLabel="Sound switch" />
@@ -69,22 +91,23 @@ export default function SettingsScreen() {
       <Pressable onPress={openPrivacy}>
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Ionicons name="shield-checkmark-outline" size={24} color={C.gold} />
-          <Text style={{ flex: 1, color: C.text, fontWeight: '800', fontSize: 16 }}>Privacy policy</Text>
+          <Text style={{ flex: 1, color: C.text, fontWeight: '800', fontSize: 16 }}>{t('privacy')}</Text>
           <Ionicons name="open-outline" size={20} color={C.muted} />
         </Card>
       </Pressable>
       <Card style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Ionicons name="information-circle-outline" size={24} color={C.gold} />
-        <Text style={{ flex: 1, color: C.text, fontWeight: '800', fontSize: 16 }}>App version</Text>
+        <Text style={{ flex: 1, color: C.text, fontWeight: '800', fontSize: 16 }}>{t('version')}</Text>
         <Text style={{ color: C.muted, fontWeight: '700' }}>{version}{build ? ` (${build})` : ''}</Text>
       </Card>
-      <Text style={{ color: C.muted, fontSize: 12, marginTop: 8 }} numberOfLines={1}>Server: {getBase()}</Text>
+      <Text style={{ color: C.muted, fontSize: 13, marginTop: 8 }} numberOfLines={1}>Server: {getBase()}</Text>
 
+      <Label>ACCOUNT</Label>
+      <Btn icon="log-out-outline" label={user.guest ? t('sign_in') : t('logout')} variant="ghost" onPress={signOut} />
       {!user.guest && (
         <>
-          <Label>ACCOUNT</Label>
-          <Btn icon="trash-outline" label="Delete my account" variant="danger" onPress={() => { setPw(''); setErr(''); setAskDelete(true); }} />
-          <Text style={{ color: C.muted, fontSize: 12, marginTop: 8 }}>Removes your account, sign-ins, profile picture and certificates. This cannot be undone.</Text>
+          <Btn icon="trash-outline" label={t('delete_account')} variant="danger" style={{ marginTop: 10 }} onPress={() => { setPw(''); setErr(''); setAskDelete(true); }} />
+          <Text style={{ color: C.muted, fontSize: 13, marginTop: 8 }}>Removes your account, sign-ins, profile picture and certificates. This cannot be undone.</Text>
         </>
       )}
 

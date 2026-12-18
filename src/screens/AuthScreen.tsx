@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 import { Text } from '../components/Text';
 import { api, errText, getBase, saveBase } from '../api';
 import { Btn, Card, Field, Screen, TriBar } from '../components/ui';
+import { useT } from '../i18n';
 import { useApp } from '../state';
 import { C } from '../theme';
 
@@ -10,6 +11,7 @@ type Mode = 'login' | 'register' | 'verify' | 'forgot' | 'reset';
 
 export default function AuthScreen() {
   const { signIn } = useApp();
+  const t = useT();
   const [mode, setMode] = useState<Mode>('login');
   const [name, setName] = useState('');        // player name (register)
   const [email, setEmail] = useState('');
@@ -71,7 +73,7 @@ export default function AuthScreen() {
           <View style={{ flexDirection: 'row', marginBottom: 12, backgroundColor: C.bg2, borderRadius: 12, padding: 4 }}>
             {(['login', 'register'] as const).map(m => (
               <Pressable key={m} onPress={() => go(m)} style={{ flex: 1, paddingVertical: 10, borderRadius: 9, alignItems: 'center', backgroundColor: mode === m ? C.gold : 'transparent' }}>
-                <Text style={{ color: mode === m ? C.dark : C.text, fontWeight: '800' }}>{m === 'login' ? 'Login' : 'Create account'}</Text>
+                <Text style={{ color: mode === m ? C.dark : C.text, fontWeight: '800' }}>{m === 'login' ? t('login') : t('create_account')}</Text>
               </Pressable>
             ))}
           </View>
@@ -85,7 +87,7 @@ export default function AuthScreen() {
         {mode !== 'verify' && mode !== 'forgot' && (
           <Field placeholder={mode === 'reset' ? 'New password' : 'Password'} value={pw} onChangeText={setPw} secureTextEntry style={{ marginTop: 10 }} />
         )}
-        {mode === 'register' && <Text style={{ color: C.muted, fontSize: 12, marginTop: 8 }}>Name: 3 to 20 letters or numbers. Password: at least 8 characters. We will email you a code to verify.</Text>}
+        {mode === 'register' && <Text style={{ color: C.muted, fontSize: 13, marginTop: 8 }}>Name: 3 to 20 letters or numbers. Password: at least 8 characters. We will email you a code to verify.</Text>}
         {!!info && <Text style={{ color: C.green, fontSize: 13, marginTop: 10, fontWeight: '700' }}>{info}</Text>}
         <Btn label={titles[mode]} onPress={() => run('auth')} loading={busy === 'auth'} disabled={!ready} style={{ marginTop: 14 }} />
         {(mode === 'verify' || mode === 'reset') && (
@@ -102,16 +104,16 @@ export default function AuthScreen() {
       </View>
 
       <Card>
-        <Text style={{ color: C.text, fontWeight: '800', fontSize: 16 }}>Play as guest</Text>
+        <Text style={{ color: C.text, fontWeight: '800', fontSize: 16 }}>{t('play_as_guest')}</Text>
         <Text style={{ color: C.muted, fontSize: 13, marginTop: 4, marginBottom: 10 }}>No sign-up needed. Guests can play and get certificates, but are not on the leaderboard.</Text>
         <Field placeholder="Your name (optional)" value={guestName} onChangeText={setGuestName} maxLength={20} />
-        <Btn label="CONTINUE AS GUEST" variant="green" onPress={() => run('guest')} loading={busy === 'guest'} style={{ marginTop: 12 }} />
+        <Btn label={t('guest')} variant="green" onPress={() => run('guest')} loading={busy === 'guest'} style={{ marginTop: 12 }} />
       </Card>
 
       {!!err && <Text style={{ color: C.red, textAlign: 'center', marginTop: 14, fontWeight: '700' }}>{err}</Text>}
 
       <Pressable onPress={() => setShowServer(v => !v)} style={{ marginTop: 22, alignItems: 'center' }}>
-        <Text style={{ color: C.muted, fontSize: 12 }}>Server: {server}  ·  {showServer ? 'hide' : 'change'}</Text>
+        <Text style={{ color: C.muted, fontSize: 13 }}>Server: {server}  ·  {showServer ? 'hide' : 'change'}</Text>
       </Pressable>
       {showServer && (
         <Field value={server} onChangeText={setServer} autoCapitalize="none" autoCorrect={false} keyboardType="url" style={{ marginTop: 8 }} placeholder="https://your-server.com" />

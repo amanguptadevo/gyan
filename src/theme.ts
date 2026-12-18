@@ -10,7 +10,7 @@ export const C = {
   blue: '#3b9cff',
   red: '#ff5c6c',
   text: '#ffffff',
-  muted: '#a7b5e6',
+  muted: '#c3cdf2',
   dark: '#0b1437',
 };
 

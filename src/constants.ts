@@ -12,6 +12,9 @@ export const LEVEL_LEN: Record<string, [number, number]> = {
 };
 export const levelLabel = (k: string) => LEVELS.find(l => l.key === k)?.label ?? k;
 
+// Quick reactions (the server only accepts these keys). Texts are in i18n.ts as react_<key>.
+export const REACTION_KEYS = ['good_game', 'nice_word', 'oops', 'so_close', 'well_played'] as const;
+
 export const ROUNDS = [5, 10, 15, 20];
 export const SECONDS = [30, 45, 60, 90];
 export const MAX_PLAYERS = 10;

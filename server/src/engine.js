@@ -9,9 +9,14 @@ const { isBlockedWord } = require('./profanity');
 // Cleaned word list: letters only, 2+ letters, offensive words removed (see profanity.js and data/blocked-words.js).
 const DICTIONARY = new Set(words.filter(w => /^[a-z]{2,}$/.test(w) && !isBlockedWord(w)).map(w => w.toUpperCase()));
 
-// Words grouped by the letters they contain, so "best possible word" is fast.
+// Common words (the 10,000 most used English words, data/common-words.txt). Only these can be shown as the
+// "best word" of a round, so players never see obscure words like DORIDOID. They still must be in DICTIONARY.
+const COMMON = new Set(require('fs').readFileSync(require('path').join(__dirname, 'data', 'common-words.txt'), 'utf8')
+  .split(/\r?\n/).map(w => w.trim().toUpperCase()).filter(w => DICTIONARY.has(w)));
+
+// Common words grouped by the letters they contain, so the "best word" search is fast.
 const BY_LETTER = Object.fromEntries(LETTERS.map(l => [l, []]));
-for (const w of DICTIONARY) for (const l of new Set(w)) BY_LETTER[l].push(w);
+for (const w of COMMON) for (const l of new Set(w)) BY_LETTER[l].push(w);
 
 // Level rules. Placeholder: word length stands in for difficulty until a
 // frequency-tagged dictionary is supplied. Level never changes letter values.
@@ -64,7 +69,7 @@ function validateAndScore({ word, letter, values, level = 'school', alreadyUsed 
   return { ok: true, reason: 'valid', word: w, points: scoreWord(w, values), breakdown };
 }
 
-// Highest-scoring dictionary word for this round's letter, within the level's length limits.
+// Highest-scoring COMMON word for this round's letter, within the level's length limits.
 function bestWord({ letter, values, level = 'school' }) {
   const lv = LEVELS[level] || LEVELS.school;
   let best = null, bestPts = -1;
@@ -95,4 +100,4 @@ function spinPlan(letter, spins = 5) {
   return { index: idx, finalAngle, durationMs: 4500 };
 }
 
-module.exports = { LETTERS, LEVELS, DICTIONARY, pickLetter, makeRoundValues, scoreWord, validateAndScore, bestWord, rank, spinPlan };
+module.exports = { LETTERS, LEVELS, DICTIONARY, COMMON, pickLetter, makeRoundValues, scoreWord, validateAndScore, bestWord, rank, spinPlan };

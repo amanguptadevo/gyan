@@ -13,10 +13,14 @@ const LEVEL_KEYS = Object.keys(engine.LEVELS);
 const MAX_PLAYERS = 10;
 const DEFAULTS = { rounds: 10, seconds: 60, level: 'school', maxPlayers: 4, passcode: '', name: '' };
 const rooms = new Map();
+const REMATCH_MS = 20000;         // how long the "play again" window stays open
 const AUTO_SUBMIT_DRAFT = true;   // a word typed but not sent is submitted when time ends or the player drops
 const MAX_TRIES_PER_ROUND = 40;   // word checks + submits, stops dictionary guessing
 const REPORT_REASONS = ['offensive_name', 'offensive_room', 'cheating', 'harassment', 'other'];
 const reported = new Set(), reportCount = new Map();
+// Quick reactions: a fixed list, so there is nothing to moderate. The app shows the text for each key.
+const REACTIONS = ['good_game', 'nice_word', 'oops', 'so_close', 'well_played'];
+const lastReaction = new Map();   // userId -> time of the last reaction
 const T = process.env.GYAN_FAST ? 0.02 : 1;   // tests run fast
 const sleep = ms => new Promise(r => setTimeout(r, ms * T));
 
@@ -32,6 +36,7 @@ function publicState(r) {
     locked: !!r.settings.passcode, host: r.host,
     round: r.round, letter: r.letter, values: r.values, value: r.letter && r.values ? r.values[r.letter] : null,
     endsAt: r.endsAt, serverNow: Date.now(),
+    rematch: r.phase === 'final' ? { by: [...(r.rematchBy || [])], endsAt: r.rematchEndsAt || null } : null,   // who wants to play again, and until when
     players: [...r.players.values()].map(p => ({
       id: p.id, name: p.name, guest: p.guest, ready: p.ready, connected: p.connected,
       total: p.total, submitted: p.submittedThisRound,
@@ -208,8 +213,22 @@ module.exports = function attach(io) {
       date, final, history: r.history }).catch(e => console.error('[match save]', e.message));
     afterMatch({ matchId, mode: r.mode, code: r.code, date, final });
     r.phase = 'final'; emit(r, 'game:final', { matchId, mode: r.mode, ranking: final }); sync(r);
-    r.dropTimer = setTimeout(() => dropRoom(r), 10 * 60 * 1000); r.dropTimer.unref();
+    r.rematchBy = null; r.rematchEndsAt = null; r.dropTimer = setTimeout(() => dropRoom(r), 10 * 60 * 1000); r.dropTimer.unref();
   }
+
+  // Back to the lobby with fresh scores. Only players who asked for the rematch (and are still connected) stay.
+  const doRematch = r => {
+    if (r.phase !== 'final') return;
+    clearTimeout(r.dropTimer); clearTimeout(r.rematchTimer);
+    const by = r.rematchBy || new Set();
+    for (const [id, p] of [...r.players]) if (!p.connected || (r.mode === 'multi' && !by.has(id))) r.players.delete(id);
+    for (const p of r.players.values()) Object.assign(p, { ready: false, total: 0, words: [], submittedThisRound: false, current: null, draft: '', tries: 0 });
+    r.rematchBy = null; r.rematchEndsAt = null;
+    ensureHost(r);
+    Object.assign(r, { phase: 'lobby', round: 0, letter: null, values: null, endsAt: null, usedLetters: [], history: [] });
+    if (r.mode === 'single') { const p = [...r.players.values()][0]; if (p) { p.ready = true; setTimeout(() => startGame(r), 300); } }
+    sync(r);
+  };
 
   io.on('connection', socket => {
     const user = socket.data.user;
@@ -311,16 +330,31 @@ module.exports = function attach(io) {
       return {};
     }));
 
-    // Play again in the same room: everybody still connected goes back to the lobby with fresh scores.
+    // Quick reaction ("Good game!"): one of a fixed list, sent to everybody in the room. At most one per second per player.
+    socket.on('room:react', guard(d => {
+      const r = roomOf(); if (!r || r.mode !== 'multi' || !r.players.has(user.id)) throw new Error('not_allowed');
+      const key = String(d && d.key || '');
+      if (!REACTIONS.includes(key)) throw new Error('invalid_input');
+      const now = Date.now();
+      if (now - (lastReaction.get(user.id) || 0) < 1000) throw new Error('too_many_requests');
+      lastReaction.set(user.id, now);
+      emit(r, 'room:reaction', { playerId: user.id, name: user.name, key, at: now });
+      return {};
+    }));
+
+    // Play again with the same players. The first tap opens a 20 second window; everybody sees who is in.
+    // The room goes back to the lobby (scores reset) when every connected player has tapped, or when the 20 seconds end.
+    // Players who did not tap leave the room. Solo games restart at once.
     socket.on('room:rematch', guard(() => {
-      const r = roomOf(); if (!r || r.phase !== 'final') throw new Error('not_allowed');
-      clearTimeout(r.dropTimer);
-      for (const [id, p] of [...r.players]) if (!p.connected) r.players.delete(id);
-      for (const p of r.players.values()) Object.assign(p, { ready: false, total: 0, words: [], submittedThisRound: false, current: null, draft: '', tries: 0 });
-      ensureHost(r);
-      Object.assign(r, { phase: 'lobby', round: 0, letter: null, values: null, endsAt: null, usedLetters: [], history: [] });
-      if (r.mode === 'single') { r.players.get(user.id).ready = true; setTimeout(() => startGame(r), 300); }
-      sync(r); return {};
+      const r = roomOf(); if (!r || r.phase !== 'final' || !r.players.has(user.id)) throw new Error('not_allowed');
+      if (r.mode === 'single') { r.rematchBy = new Set([user.id]); doRematch(r); return {}; }
+      if (!r.rematchBy) {
+        r.rematchBy = new Set(); r.rematchEndsAt = Date.now() + REMATCH_MS;
+        r.rematchTimer = setTimeout(() => doRematch(r), REMATCH_MS * T); if (r.rematchTimer.unref) r.rematchTimer.unref();
+      }
+      r.rematchBy.add(user.id);
+      if (connectedPlayers(r).every(p => r.rematchBy.has(p.id))) doRematch(r); else sync(r);
+      return {};
     }));
 
     socket.on('room:leave', guard(() => {

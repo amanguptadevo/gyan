@@ -31,7 +31,7 @@ export default function TimerRing({ secs, total, size = 96 }: { secs: number; to
       </Svg>
       <View style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ color: urgent ? C.red : C.text, fontSize: size * 0.38, fontWeight: '900', lineHeight: size * 0.42 }}>{secs}</Text>
-        <Text style={{ color: C.muted, fontSize: 11, fontWeight: '700', marginTop: -2 }}>sec</Text>
+        <Text style={{ color: C.muted, fontSize: 12, fontWeight: '700', marginTop: -2 }}>sec</Text>
       </View>
     </Animated.View>
   );

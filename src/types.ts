@@ -7,7 +7,9 @@ export interface RoomState {
   locked: boolean; host: string; round: number; letter: string | null;
   values: Record<string, number> | null; value: number | null;
   endsAt: number | null; serverNow: number; players: Player[];
+  rematch?: { by: string[]; endsAt: number | null } | null;     // final phase: who wants to play again, and until when
 }
+export interface Reaction { id: number; playerId: string; name: string; key: string }
 export interface SpinEvent {
   round: number; totalRounds: number; letter: string; value: number;
   values: Record<string, number>; index: number; finalAngle: number; durationMs: number;

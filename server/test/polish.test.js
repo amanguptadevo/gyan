@@ -175,3 +175,44 @@ test('delete account, privacy page, join page, practice, scorecard', async () =>
   assert.ok((await png.arrayBuffer()).byteLength > 5000);
   a.close();
 });
+
+test('best word is always a common word; reactions are limited to the preset list', async () => {
+  const values = engine.makeRoundValues();
+  for (const level of ['junior', 'school', 'college', 'phd']) {
+    const b = engine.bestWord({ letter: 'Q', values, level });
+    if (b) assert.ok(engine.COMMON.has(b.word), `${b.word} should be a common word`);
+    const e = engine.bestWord({ letter: 'E', values, level });
+    assert.ok(e && engine.COMMON.has(e.word));
+  }
+  const a = await client('Reactor1'), b = await client('Reactor2');
+  const made = await emit(a, 'room:create', { mode: 'multi', settings: { rounds: 5, seconds: 30, level: 'school', maxPlayers: 4, name: 'ReactRoom' } });
+  await emit(b, 'room:join', { code: made.code });
+  const got = once(b, 'room:reaction');
+  assert.equal((await emit(a, 'room:react', { key: 'good_game' })).ok !== false, true);
+  const ev = await got;
+  assert.equal(ev.key, 'good_game'); assert.equal(ev.playerId, a.__id);
+  assert.equal((await emit(a, 'room:react', { key: 'good_game' })).error, 'too_many_requests');   // too fast
+  await wait(1100);
+  assert.equal((await emit(a, 'room:react', { key: 'free text <b>hi</b>' })).error, 'invalid_input'); // not in the list
+  a.close(); b.close();
+});
+
+test('rematch: waits for the other players, shows who is in, and goes back to the lobby when all tapped', async () => {
+  const a = await client('RemA'), b = await client('RemB');
+  const c = await emit(a, 'room:create', { mode: 'multi', settings: { rounds: 5, seconds: 30, level: 'junior', maxPlayers: 2 } });
+  await emit(b, 'room:join', { code: c.code });
+  // play fast: both submit something each round
+  for (const s of [a, b]) s.on('room:update', st => { if (st.phase === 'playing' && !st.players.find(p => p.id === s.__id).submitted) emit(s, 'round:submit', { word: pick(st.letter, st.values, 'junior') }); });
+  await emit(a, 'room:ready', { ready: true }); await emit(b, 'room:ready', { ready: true });
+  await once(a, 'game:final'); await wait(100);
+  const seen = once(b, 'room:update');
+  assert.ok((await emit(a, 'room:rematch', {})).ok);
+  const st = await seen;
+  assert.equal(st.phase, 'final');
+  assert.deepEqual(st.rematch.by, [a.__id]); assert.ok(st.rematch.endsAt > Date.now() - 1000);
+  const lobby = phase(a, 'lobby');
+  assert.ok((await emit(b, 'room:rematch', {})).ok);
+  const l = await lobby;
+  assert.equal(l.players.length, 2); assert.equal(l.rematch, null);
+  a.close(); b.close();
+});

@@ -21,7 +21,7 @@ export function Keyboard({ values, letter, onKey, onBackspace, onClear, disabled
         style={({ pressed }) => ({ flex: 1, height: kh, marginHorizontal: 2.5, borderRadius: 9, alignItems: 'center', justifyContent: 'center',
           backgroundColor: hot ? C.gold : pressed ? C.cardHi : C.card, borderWidth: 1, borderColor: hot ? C.gold : C.line, opacity: disabled ? 0.5 : 1 })}>
         <Text style={{ color: hot ? C.dark : C.text, fontWeight: '900', fontSize: 17, lineHeight: 19 }}>{ch}</Text>
-        <Text style={{ color: hot ? C.dark : C.gold, fontWeight: '800', fontSize: 11, lineHeight: 12 }}>{values[ch]}</Text>
+        <Text style={{ color: hot ? C.dark : C.gold, fontWeight: '800', fontSize: 12, lineHeight: 13 }}>{values[ch]}</Text>
       </Pressable>
     );
   };
@@ -54,7 +54,7 @@ export function WordTiles({ word, values, letter, shown }: { word: string; value
         return (
           <View key={i} style={{ width: w, paddingVertical: 3, borderRadius: 8, alignItems: 'center', backgroundColor: hot ? C.gold : C.cardHi }}>
             <Text style={{ color: hot ? C.dark : C.text, fontWeight: '900', fontSize: long ? 16 : 19 }}>{ch}</Text>
-            <Text style={{ color: hot ? C.dark : C.gold, fontSize: 11, fontWeight: '800', opacity: reveal ? 1 : 0.15 }}>{reveal ? values[ch] : '?'}</Text>
+            <Text style={{ color: hot ? C.dark : C.gold, fontSize: 12, fontWeight: '800', opacity: reveal ? 1 : 0.15 }}>{reveal ? values[ch] : '?'}</Text>
           </View>
         );
       })}

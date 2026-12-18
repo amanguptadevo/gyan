@@ -22,6 +22,8 @@ import RoomScreen from './screens/RoomScreen';
 import SettingsScreen from './screens/SettingsScreen';
 import SingleScreen from './screens/SingleScreen';
 import { initBlocked } from './blocked';
+import { initPrefs } from './prefs';
+import Transition from './components/Transition';
 import { initMonitoring, wrapApp } from './monitoring';
 
 initMonitoring();
@@ -31,7 +33,11 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 function Screens() {
   const { user, route } = useApp();
   if (!user) return <AuthScreen />;
-  switch (route.name) {
+  return <Transition key={route.name}>{pick(route.name)}</Transition>;
+}
+
+function pick(name: string) {
+  switch (name) {
     case 'single': return <SingleScreen />;
     case 'multi': return <MultiScreen />;
     case 'create': return <CreateRoomScreen />;
@@ -58,7 +64,7 @@ function Root() {
 
 function App() {
   const [fontsReady] = useFonts({ Baloo2_400Regular, Baloo2_500Medium, Baloo2_600SemiBold, Baloo2_700Bold, Baloo2_800ExtraBold, ...Ionicons.font });
-  useEffect(() => { initSound(); initBlocked(); }, []);
+  useEffect(() => { initSound(); initBlocked(); initPrefs(); }, []);
   useEffect(() => { if (fontsReady) SplashScreen.hideAsync().catch(() => {}); }, [fontsReady]);
   if (!fontsReady) return null;     // the splash screen stays up until the font is loaded
   return (

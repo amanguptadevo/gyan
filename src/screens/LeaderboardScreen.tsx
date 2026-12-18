@@ -1,16 +1,19 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { Text } from '../components/Text';
 import { api, errText } from '../api';
 import Medal from '../components/Medal';
 import { StateBox } from '../components/States';
 import { Card, Header, Screen } from '../components/ui';
+import { SkeletonList } from '../components/Skeleton';
+import { useT } from '../i18n';
 import { useApp } from '../state';
 import { C } from '../theme';
 import type { LeaderRow } from '../types';
 
 export default function LeaderboardScreen() {
   const { back, user } = useApp();
+  const t = useT();
   const [rows, setRows] = useState<LeaderRow[] | null>(null);
   const [err, setErr] = useState('');
 
@@ -23,8 +26,8 @@ export default function LeaderboardScreen() {
 
   return (
     <Screen>
-      <Header title="Leaderboard" onBack={back} />
-      {rows === null ? <ActivityIndicator color={C.gold} style={{ marginTop: 40 }} /> : (
+      <Header title={t('leaderboard')} onBack={back} />
+      {rows === null ? <SkeletonList rows={7} height={64} /> : (
         <FlatList
           data={rows}
           keyExtractor={r => r.id}
@@ -37,7 +40,7 @@ export default function LeaderboardScreen() {
               <View style={{ width: 40 }}><Medal rank={index + 1} /></View>
               <View style={{ flex: 1 }}>
                 <Text style={{ color: C.text, fontWeight: '800', fontSize: 16 }} numberOfLines={1}>{item.name}</Text>
-                <Text style={{ color: C.muted, fontSize: 12 }}>{item.games} games · {item.wins} wins</Text>
+                <Text style={{ color: C.muted, fontSize: 13 }}>{item.games} games · {item.wins} wins</Text>
               </View>
               <Text style={{ color: C.gold, fontWeight: '900', fontSize: 20 }}>{item.points}</Text>
             </Card>

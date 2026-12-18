@@ -37,9 +37,9 @@ export function Header({ title, onBack, right }: { title: string; onBack?: () =>
     <View style={s.header}>
       {onBack ? (
         <Pressable onPress={onBack} hitSlop={12} style={s.backBtn}><Ionicons name="chevron-back" size={24} color={C.text} /></Pressable>
-      ) : <View style={{ width: 40 }} />}
+      ) : <View style={{ width: 44 }} />}
       <Text style={s.headerTitle} numberOfLines={1}>{title}</Text>
-      <View style={{ minWidth: 40, alignItems: 'flex-end' }}>{right}</View>
+      <View style={{ minWidth: 44, alignItems: 'flex-end' }}>{right}</View>
     </View>
   );
 }
@@ -84,7 +84,7 @@ export function Chips<T extends string | number>({ options, value, onChange, ren
 export const Label = ({ children }: { children: React.ReactNode }) => <Text style={s.label}>{children}</Text>;
 
 export function Field(props: TextInputProps) {
-  return <TextInput placeholderTextColor="#6f80c0" {...props} style={[s.input, props.style]} />;
+  return <TextInput placeholderTextColor="#9aa8dc" {...props} style={[s.input, props.style]} />;
 }
 
 export function LevelBadge({ level }: { level: string }) {
@@ -107,9 +107,9 @@ export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
 const s = StyleSheet.create({
   fill: { flex: 1, backgroundColor: C.bg },
   body: { paddingHorizontal: 16, flexGrow: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 14, minHeight: 40 },
+  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 14, minHeight: 44 },
   headerTitle: { flex: 1, textAlign: 'center', color: C.text, fontSize: 20, fontWeight: '800' },
-  backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
+  backBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
     btn: { borderRadius: 14, paddingVertical: 15, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
   btnTxt: { fontSize: 17, fontWeight: '800', letterSpacing: 0.3 },
   card: { backgroundColor: C.card, borderRadius: 18, padding: 14, borderWidth: 1, borderColor: C.line },
@@ -120,5 +120,5 @@ const s = StyleSheet.create({
   label: { color: C.muted, fontSize: 13, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8, marginTop: 16, marginBottom: 8 },
   input: { backgroundColor: C.bg2, borderRadius: 12, borderWidth: 1.5, borderColor: C.line, color: C.text, fontSize: 17, paddingHorizontal: 14, paddingVertical: 12, fontFamily: FONT.medium },
   badge: { borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
-  badgeTxt: { fontSize: 12, fontWeight: '800' },
+  badgeTxt: { fontSize: 13, fontWeight: '800' },
 });

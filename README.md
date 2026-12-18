@@ -72,3 +72,11 @@ Create a **separate Sentry project of type React Native** (not the server's proj
 - Muting is saved on the phone only (`src/blocked.ts`). A muted player shows as "Blocked player". Unblock in Settings.
 - Settings (Home, gear icon): sound switch, privacy policy link (`<server>/privacy`), blocked players, Delete my account (asks for the password), app version.
 - A suspended account (`banned`) is signed out with a message. `game:error` closes the game screen with a message and is reported to Sentry.
+
+## Usability update
+- **Word check** waits 250-800 ms depending on how fast the network is (about 1.2x the last round-trip) and stops asking after 32 checks, so the server's 40-try limit is never hit while typing.
+- **"3 of 5 submitted"** counter above the player chips during a round.
+- **Quick reactions** (Good game! / Nice word! / Oops! / So close! / Well played!) in the lobby, round results and final screen. Fixed list only, so there is no free chat to moderate. Muted players' reactions are hidden.
+- **Play again** on the final screen opens a 20 second window with a countdown and shows who is in. The room goes back to the lobby when everybody has tapped or the time ends; players who did not tap leave.
+- **Best word** now only shows common words (the 10,000 most used English words, `server/src/data/common-words.txt`). The card is hidden when there is none.
+- **UI:** 44 px tap targets, lighter secondary text and placeholders, no text below 12 px, text size follows the phone (capped at 1.3x) plus a "Larger text" switch, Logout moved to Settings, screen transitions, skeleton loaders, English / Hindi labels (Settings > Language).

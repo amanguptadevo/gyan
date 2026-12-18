@@ -24,6 +24,7 @@ export function blockPlayer(id: string, name: string) {
 export function unblockPlayer(id: string) { list = list.filter(b => b.id !== id); save(); emit(); }
 export function clearBlocked() { list = []; save(); emit(); }
 
+export const isBlocked = (id: string) => list.some(b => b.id === id);
 export const useBlocked = () => useSyncExternalStore(cb => { listeners.add(cb); return () => { listeners.delete(cb); }; }, () => list);
 
 // Name to show for a player. Your own name is never hidden.
