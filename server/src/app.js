@@ -18,11 +18,17 @@ app.use('/api/auth', require('./routes/auth.routes'));
 app.use('/api/me', require('./routes/user.routes'));
 app.use('/api', require('./routes/game.routes'));
 app.use('/', require('./routes/pages.routes'));
-app.get('/health', (_, res) => res.json({ ok: true }));
+// Open /health in a browser to see which services this server is really using (no secrets are shown).
+app.get('/health', (_, res) => res.json({ ok: true,
+  database: require('./config/db').isConnected() ? 'mongodb connected' : (env.mongoUri ? 'mongodb NOT connected' : 'memory only (data is lost on restart)'),
+  email: require('./services/email.service').enabled() ? 'emailjs configured' : 'emailjs NOT configured (codes only print in the server log)',
+  cloudinary: require('./services/cloudinary.service').enabled() ? 'configured' : 'not configured',
+  adminSeed: !!(env.seedAdmin.email && env.seedAdmin.password) }));
 
 // Errors from services (otp_wrong, otp_expired ...) become clean JSON for the app
 app.use((e, req, res, next) => {
   if (e.status && e.code) return res.status(e.status).json({ error: e.code });
+  if (e.code === 11000) return res.status(409).json({ error: e.keyPattern && e.keyPattern.email ? 'email_taken' : 'name_taken' });   // two sign-ups at once
   console.error('[error]', e.message); monitoring.capture(e, { path: req.path });
   res.status(e.type === 'entity.parse.failed' ? 400 : 500).json({ error: e.type === 'entity.parse.failed' ? 'invalid_input' : 'server_error' });
 });

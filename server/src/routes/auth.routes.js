@@ -28,7 +28,10 @@ router.post('/register', async (req, res) => {
   if (!nameAllowed(username)) return fail(res, 400, 'name_not_allowed');
   const byName = await users.findByUsername(username), byMail = await users.findByEmail(email);
   if (byMail?.emailVerified) return fail(res, 409, 'email_taken');
-  if (byName && byName.id !== byMail?.id) return fail(res, 409, 'name_taken');
+  if (byName && byName.id !== byMail?.id) {
+    if (byName.emailVerified) return fail(res, 409, 'name_taken');
+    await users.remove(byName.id);                              // abandoned, never verified: the name is free again
+  }
   const passwordHash = await bcrypt.hash(password, 12);
   if (byMail) await users.update(byMail.id, { username, usernameLower: username.toLowerCase(), passwordHash });   // unverified retry
   else await users.create({ username, email, passwordHash });

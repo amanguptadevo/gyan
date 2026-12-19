@@ -2,12 +2,23 @@ const { usingMongo } = require('../config/db');
 const mem = [];
 const M = () => require('../models/Match');
 
-async function create(m) { if (usingMongo()) return M().create(m); mem.push(m); }
+// Last 300 finished matches are also kept in memory: a certificate can always be drawn right after a game,
+// even if the database is slow or the save failed.
+const recent = new Map();
+const remember = m => { recent.set(m.matchId, m); if (recent.size > 300) recent.delete(recent.keys().next().value); };
+
+async function create(m) {
+  remember(m);
+  if (usingMongo()) return M().create(m);
+  mem.push(m);
+}
 async function findByMatchId(matchId) {
+  if (recent.has(matchId)) return recent.get(matchId);
   if (usingMongo()) return M().findOne({ matchId }).lean();
   return mem.find(x => x.matchId === matchId) || null;
 }
 async function setCertificateUrl(matchId, playerId, url) {
+  const rm = recent.get(matchId)?.final.find(f => f.id === playerId); if (rm) rm.certificateUrl = url;
   if (usingMongo()) return M().updateOne({ matchId, 'final.id': playerId }, { $set: { 'final.$.certificateUrl': url } });
   const p = mem.find(x => x.matchId === matchId)?.final.find(f => f.id === playerId); if (p) p.certificateUrl = url;
 }

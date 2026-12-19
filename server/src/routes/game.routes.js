@@ -8,6 +8,7 @@ const { certificateSVG, certificatePNG } = require('../certificate');
 const { scorecardPNG } = require('../scorecard');
 
 const practiceLimit = rateLimit({ windowMs: 60 * 1000, limit: 40, standardHeaders: true, legacyHeaders: false, skip: () => env.isTest, message: { error: 'too_many_requests' } });
+const certCache = new Map();
 const dateText = d => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
 router.get('/leaderboard', async (req, res) => res.json(await users.top(50)));
@@ -18,10 +19,16 @@ router.get('/certificate/:matchId/:playerId.:ext', async (req, res) => {
   const m = await matches.findByMatchId(req.params.matchId);
   const p = m && m.final.find(x => x.id === req.params.playerId);
   if (!p || !p.certificate) return res.status(404).json({ error: 'no_certificate' });
-  if (ext === 'png' && p.certificateUrl) return res.redirect(p.certificateUrl);   // already stored on Cloudinary
+  // Always drawn here, from the saved result. (The Cloudinary copy is only a backup: sending players there made
+  // certificates fail for signed-in accounts whenever Cloudinary was slow, restricted or misconfigured.)
   const data = { name: p.name, rank: m.mode === 'single' ? 'solo' : p.rank, total: p.total, date: dateText(m.date), matchCode: m.code };
-  if (ext === 'png') return res.type('image/png').send(certificatePNG(data));
-  res.type('image/svg+xml').send(certificateSVG(data));
+  try {
+    if (ext === 'svg') return res.type('image/svg+xml').send(certificateSVG(data));
+    const key = `${req.params.matchId}|${req.params.playerId}`;
+    let png = certCache.get(key);
+    if (!png) { png = certificatePNG(data); certCache.set(key, png); if (certCache.size > 60) certCache.delete(certCache.keys().next().value); }
+    res.set('Cache-Control', 'public, max-age=300').type('image/png').send(png);
+  } catch (e) { console.error('[certificate]', e.message); res.status(500).json({ error: 'server_error' }); }
 });
 
 // Share card: a square result image for every player (rank, points, level).

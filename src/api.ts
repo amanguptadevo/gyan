@@ -33,7 +33,9 @@ const MSG: Record<string, string> = {
   otp_locked: 'Too many wrong tries. Ask for a new code.',
   otp_wait: 'Please wait a minute before asking for another code.',
   too_many_requests: 'Too many tries. Please wait a few minutes.',
-  email_failed: 'Could not send the email. Try again.',
+  email_failed: 'We could not send the email right now. Please try again in a minute.',
+  server_error: 'The server had a problem. Please try again in a moment.',
+  uploads_unavailable: 'Picture upload is not available right now.',
   image_too_big: 'Image is too big (max 2 MB).',
   bad_image: 'Please choose a JPG, PNG or WebP image.',
   room_full: 'This room is full.',
@@ -57,7 +59,7 @@ export const errText = (code?: string) => MSG[code || ''] || 'Something went wro
 
 async function request<T>(path: string, body?: unknown, authToken?: string): Promise<T> {
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), 12000);
+  const timer = setTimeout(() => ctl.abort(), 45000);   // free hosts take up to ~40 s to wake up after sleeping
   try {
     const res = await fetch(base + path, {
       method: body === undefined ? 'GET' : 'POST',

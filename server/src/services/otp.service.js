@@ -11,7 +11,13 @@ async function issue({ to, name, purpose }) {
   if (old && Date.now() - new Date(old.lastSentAt) < COOLDOWN_MS) throw err('otp_wait', 429);
   const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
   await otps.put(to, purpose, hash(to, code), new Date(Date.now() + TTL_MIN * 60 * 1000));
-  await email.sendOtpEmail({ to, name, code, purpose, minutes: TTL_MIN });
+  try { await email.sendOtpEmail({ to, name, code, purpose, minutes: TTL_MIN }); }
+  catch (e) {
+    await otps.remove(to, purpose).catch(() => {});          // a failed send must not block the next try with a 60 second wait
+    if (e.code) throw e;
+    console.error('[email] send failed:', e.message);       // network error to EmailJS, timeout ...
+    throw err('email_failed', 502);
+  }
 }
 async function check(to, purpose, code) {                   // throws unless the code is right; a used code is deleted
   const o = await otps.get(to, purpose);

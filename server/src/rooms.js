@@ -50,12 +50,15 @@ function afterMatch(m) {
   (async () => {
     for (const p of m.final) {
       if (p.id.startsWith('g_')) continue;                    // guests are not ranked or stored
-      await users.incStats(p.id, { games: 1, points: p.total, wins: p.rank === 1 && m.mode !== 'single' ? 1 : 0 });
-      if (p.certificate && cloud.enabled()) {
-        const png = certificatePNG({ name: p.name, rank: m.mode === 'single' ? 'solo' : p.rank, total: p.total,
-          date: m.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), matchCode: m.code });
-        const url = await cloud.uploadCertificate(png, m.matchId, p.id);
-        await matches.setCertificateUrl(m.matchId, p.id, url);
+      try { await users.incStats(p.id, { games: 1, points: p.total, wins: p.rank === 1 && m.mode !== 'single' ? 1 : 0 }); }
+      catch (e) { console.error('[stats]', e.message); monitoring.capture(e); }
+      if (p.certificate && cloud.enabled()) {          // backup copy only; the app is served by the server itself
+        try {
+          const png = certificatePNG({ name: p.name, rank: m.mode === 'single' ? 'solo' : p.rank, total: p.total,
+            date: m.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), matchCode: m.code });
+          const url = await cloud.uploadCertificate(png, m.matchId, p.id);
+          await matches.setCertificateUrl(m.matchId, p.id, url);
+        } catch (e) { console.error('[cloudinary certificate]', e.message); }
       }
     }
   })().catch(e => console.error('[afterMatch]', e.message));

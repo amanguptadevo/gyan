@@ -58,7 +58,14 @@ async function sendOtpEmail({ to, name, code, purpose, minutes }) {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ service_id: cfg.serviceId, template_id: cfg.templateId, user_id: cfg.publicKey, accessToken: cfg.privateKey, template_params: params }),
   });
-  if (!res.ok) throw new Error('email_failed:' + res.status + ' ' + (await res.text()).slice(0, 200));
+  if (!res.ok) {
+    const body = (await res.text()).slice(0, 300);
+    const hint = res.status === 403 ? 'Turn ON "Allow EmailJS API for non-browser applications" (EmailJS > Account > Security) and check the private key.'
+      : res.status === 400 || res.status === 412 || res.status === 422 ? 'Check the template: To Email must be {{to_email}}, Subject {{subject}}, Content {{{html_content}}}. Check the service and template IDs.'
+      : res.status === 429 ? 'EmailJS monthly/rate limit reached.' : '';
+    console.error(`[email] EmailJS rejected the message: ${res.status} ${body}. ${hint}`);
+    throw Object.assign(new Error('email_failed'), { status: 502, code: 'email_failed' });
+  }
   return { sent: true };
 }
 module.exports = { sendOtpEmail, enabled, outbox };
