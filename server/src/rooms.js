@@ -49,7 +49,7 @@ function publicState(r) {
 function afterMatch(m) {
   (async () => {
     for (const p of m.final) {
-      if (p.id.startsWith('g_')) continue;                    // guests are not ranked or stored
+      if (!p.id || String(p.id).startsWith('g_')) continue;   // guests are not ranked or stored
       try { await users.incStats(p.id, { games: 1, points: p.total, wins: p.rank === 1 && m.mode !== 'single' ? 1 : 0 }); }
       catch (e) { console.error('[stats]', e.message); monitoring.capture(e); }
       if (p.certificate && cloud.enabled()) {          // backup copy only; the app is served by the server itself

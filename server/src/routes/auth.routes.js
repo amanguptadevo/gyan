@@ -58,7 +58,7 @@ router.post('/resend-otp', otpLimiter, async (req, res) => {
 // 3) Login with email OR username
 router.post('/login', async (req, res) => {
   const u = await users.findByIdentifier(clean(req.body.identifier || req.body.username || req.body.email));
-  const ok = u && (await bcrypt.compare(String(req.body.password || ''), u.passwordHash));
+  const ok = !!u?.id && !!u.passwordHash && (await bcrypt.compare(String(req.body.password || ''), u.passwordHash));
   if (!ok) return fail(res, 401, 'wrong_credentials');
   if (u.banned) return fail(res, 403, 'banned');
   if (!u.emailVerified) { await otp.issue({ to: u.email, name: u.username, purpose: 'verify' }).catch(() => {}); return res.status(403).json({ error: 'email_not_verified', email: u.email }); }
@@ -107,7 +107,7 @@ router.post('/guest', (req, res) => {
 //    Match history stays for the other players, with this player's name replaced by "Deleted player".
 router.post('/delete-account', async (req, res) => {
   const u = await users.findByIdentifier(clean(req.body.identifier || req.body.email));
-  const ok = u && (await bcrypt.compare(String(req.body.password || ''), u.passwordHash));
+  const ok = !!u?.id && !!u.passwordHash && (await bcrypt.compare(String(req.body.password || ''), u.passwordHash));
   if (!ok) return fail(res, 401, 'wrong_credentials');
   const mine = await matches.forPlayer(u.id, 1000);
   await cloud.deleteUserAssets(u.id, mine.filter(m => m.certificateUrl).map(m => m.matchId));

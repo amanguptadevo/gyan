@@ -9,7 +9,7 @@ async function get(email, purpose) {
 }
 async function put(email, purpose, codeHash, expiresAt) {
   const doc = { email: email.toLowerCase(), purpose, codeHash, attempts: 0, expiresAt, lastSentAt: new Date() };
-  if (usingMongo()) return M().findOneAndUpdate({ email: doc.email, purpose }, doc, { upsert: true, new: true });
+  if (usingMongo()) return M().findOneAndUpdate({ email: doc.email, purpose }, { $set: doc }, { upsert: true, returnDocument: 'after' });
   mem.set(key(email, purpose), doc);
 }
 async function addAttempt(email, purpose) {

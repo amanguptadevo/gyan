@@ -1,5 +1,5 @@
 const router = require('express').Router();
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 const users = require('../repos/users');
 const matches = require('../repos/matches');
 const engine = require('../engine');

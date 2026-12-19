@@ -23,7 +23,7 @@ const findByUsername = n => findOne(u => u.usernameLower === String(n).toLowerCa
 const findByIdentifier = x => (String(x).includes('@') ? findByEmail(x) : findByUsername(x));
 
 async function update(id, patch) {
-  if (usingMongo()) return plain(await M().findOneAndUpdate({ id }, { $set: patch }, { new: true }).lean());
+  if (usingMongo()) return plain(await M().findOneAndUpdate({ id }, { $set: patch }, { returnDocument: 'after' }).lean());
   const u = mem.get(id); if (!u) return null; Object.assign(u, patch); return clone(u);
 }
 async function addSession(id, s) {                           // keep the 5 newest sessions
