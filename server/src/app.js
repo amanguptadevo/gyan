@@ -23,7 +23,8 @@ app.get('/health', (_, res) => res.json({ ok: true,
   database: require('./config/db').isConnected() ? 'mongodb connected' : (env.mongoUri ? 'mongodb NOT connected' : 'memory only (data is lost on restart)'),
   email: require('./services/email.service').enabled() ? 'emailjs configured' : 'emailjs NOT configured (codes only print in the server log)',
   cloudinary: require('./services/cloudinary.service').enabled() ? 'configured' : 'not configured',
-  adminSeed: !!(env.seedAdmin.email && env.seedAdmin.password) }));
+  adminSeed: !!(env.seedAdmin.email && env.seedAdmin.password),
+  loginSecrets: /change-me/.test(env.jwt.accessSecret + env.jwt.refreshSecret) ? 'DEFAULT - UNSAFE: set JWT_ACCESS_SECRET and JWT_REFRESH_SECRET to long random values' : 'custom (good)' }));
 
 // Errors from services (otp_wrong, otp_expired ...) become clean JSON for the app
 app.use((e, req, res, next) => {

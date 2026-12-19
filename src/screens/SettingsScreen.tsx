@@ -4,7 +4,7 @@ import Constants from 'expo-constants';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../components/Text';
 import { Btn, Card, Field, Header, Screen } from '../components/ui';
-import { errText, getBase, privacyUrl } from '../api';
+import { errText, privacyUrl } from '../api';
 import { unblockPlayer, useBlocked } from '../blocked';
 import { setSoundOn, useSoundOn } from '../sound';
 import { useT } from '../i18n';
@@ -100,7 +100,6 @@ export default function SettingsScreen() {
         <Text style={{ flex: 1, color: C.text, fontWeight: '800', fontSize: 16 }}>{t('version')}</Text>
         <Text style={{ color: C.muted, fontWeight: '700' }}>{version}{build ? ` (${build})` : ''}</Text>
       </Card>
-      <Text style={{ color: C.muted, fontSize: 13, marginTop: 8 }} numberOfLines={1}>Server: {getBase()}</Text>
 
       <Label>ACCOUNT</Label>
       <Btn icon="log-out-outline" label={user.guest ? t('sign_in') : t('logout')} variant="ghost" onPress={signOut} />

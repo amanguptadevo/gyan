@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Text } from '../components/Text';
-import { api, errText, getBase, saveBase } from '../api';
+import { api, errText } from '../api';
 import { Btn, Card, Field, Screen, TriBar } from '../components/ui';
 import { useT } from '../i18n';
 import { useApp } from '../state';
@@ -22,8 +22,6 @@ export default function AuthScreen() {
   const [busy, setBusy] = useState<'auth' | 'guest' | null>(null);
   const [err, setErr] = useState('');
   const [info, setInfo] = useState('');
-  const [server, setServer] = useState(getBase());
-  const [showServer, setShowServer] = useState(false);
 
   const go = (m: Mode) => { setMode(m); setErr(''); setInfo(''); setCode(''); };
   const msg = (e: unknown) => errText(e instanceof Error ? e.message : undefined);
@@ -31,7 +29,6 @@ export default function AuthScreen() {
   async function run(kind: 'auth' | 'guest') {
     setErr(''); setInfo(''); setBusy(kind);
     try {
-      await saveBase(server);
       if (kind === 'guest') return await signIn(await api.guest(guestName));
       const mail = email.trim().toLowerCase();
       if (mode === 'login') {
@@ -112,12 +109,6 @@ export default function AuthScreen() {
 
       {!!err && <Text style={{ color: C.red, textAlign: 'center', marginTop: 14, fontWeight: '700' }}>{err}</Text>}
 
-      <Pressable onPress={() => setShowServer(v => !v)} style={{ marginTop: 22, alignItems: 'center' }}>
-        <Text style={{ color: C.muted, fontSize: 13 }}>Server: {server}  ·  {showServer ? 'hide' : 'change'}</Text>
-      </Pressable>
-      {showServer && (
-        <Field value={server} onChangeText={setServer} autoCapitalize="none" autoCorrect={false} keyboardType="url" style={{ marginTop: 8 }} placeholder="https://your-server.com" />
-      )}
     </Screen>
   );
 }

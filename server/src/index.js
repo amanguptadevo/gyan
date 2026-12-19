@@ -12,6 +12,7 @@ if (require.main === module) {
   // If the database cannot be reached the real reason is printed and the process exits.
   server.listen(env.port, '0.0.0.0', () => {
     console.log('Gyan 26 server on :' + env.port);
+    if (env.isProd && /change-me/.test(env.jwt.accessSecret + env.jwt.refreshSecret)) console.error('[SECURITY] JWT_ACCESS_SECRET / JWT_REFRESH_SECRET are not set. Anyone can forge a login (even admin). Set both to long random values now.');
     connectDB().then(seedAdmin)
       .catch(e => { console.error('Startup failed (database): ' + e.message + '\nCheck MONGODB_URI and that Atlas Network Access allows 0.0.0.0/0.'); monitoring.flush().finally(() => process.exit(1)); });
   });

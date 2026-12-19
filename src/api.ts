@@ -1,24 +1,19 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
 import type { LeaderRow, PracticeCheck, PracticeRound, User } from './types';
 
 // Set EXPO_PUBLIC_SERVER_URL when building (see README). The player can also change it on the sign-in screen.
-export const DEFAULT_URL = (process.env.EXPO_PUBLIC_SERVER_URL || 'http://10.0.2.2:3000').replace(/\/+$/, '');
+const fromBuild = String(process.env.EXPO_PUBLIC_SERVER_URL || (Constants.expoConfig?.extra as { serverUrl?: string } | undefined)?.serverUrl || '').trim().replace(/\/+$/, '');
+// A forgotten "https://" in SERVER_URL is added here. With no address at all (local testing) the Android emulator's PC address is used.
+export const DEFAULT_URL = fromBuild ? (/^https?:\/\//i.test(fromBuild) ? fromBuild : 'https://' + fromBuild) : 'http://10.0.2.2:3000';
 let base = DEFAULT_URL;
 export const getBase = () => base;
 
-export function normalizeUrl(u: string) {
-  let x = u.trim().replace(/\/+$/, '');
-  if (x && !/^https?:\/\//i.test(x)) x = 'http://' + x;
-  return x;
-}
+// The server address is fixed at build time (SERVER_URL). Players cannot change it, and an address saved by an older
+// version of the app is deleted, so a wrong address can never get stuck on a phone.
 export async function loadBase() {
-  const saved = await AsyncStorage.getItem('gyan.url');
-  if (saved) base = saved;
-  return base;
-}
-export async function saveBase(u: string) {
-  base = normalizeUrl(u) || DEFAULT_URL;
-  await AsyncStorage.setItem('gyan.url', base);
+  await AsyncStorage.removeItem('gyan.url').catch(() => {});
+  base = DEFAULT_URL;
   return base;
 }
 
