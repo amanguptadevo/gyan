@@ -167,6 +167,7 @@ module.exports = function attach(io) {
     emit(r, 'game:go', {}); await sleep(600);
 
     for (let i = 1; i <= r.settings.rounds; i++) {
+      if (r.closed) return;                                       // closed from the admin panel
       if (!connectedPlayers(r).length) return dropRoom(r);        // everybody left: abandon the match
       r.round = i;
       r.letter = engine.pickLetter(r.usedLetters); r.usedLetters.push(r.letter);
@@ -185,6 +186,7 @@ module.exports = function attach(io) {
       r.phase = 'playing'; r.endsAt = Date.now() + secs * 1000; sync(r);
       await new Promise(res => { r.finish = res; r.timer = setTimeout(res, secs * 1000 * T); maybeFinishRound(r); });
       clearTimeout(r.timer); r.finish = null;
+      if (r.closed) return;
 
       // 3. Close submissions, score on the server, publish results.
       //    Fair play: a word that was typed but not sent (time ran out, or the phone dropped) still counts.
@@ -206,6 +208,7 @@ module.exports = function attach(io) {
       sync(r); await sleep(5000);
     }
 
+    if (r.closed) return;
     // Final ranking. Certificates: everyone in single player; places 1-3 in multiplayer.
     const ranking = engine.rank([...r.players.values()]);
     const matchId = r.code + '-' + Date.now();
@@ -382,5 +385,18 @@ module.exports = function attach(io) {
       ensureHost(r); sync(r); maybeFinishRound(r);
     });
   });
-  return { rooms };
+  // ---- used by the admin panel ----
+  const adminRooms = () => [...rooms.values()].map(r => ({
+    code: r.code, name: r.name, mode: r.mode, phase: r.phase, round: r.round || 0, rounds: r.settings.rounds, level: r.settings.level,
+    locked: !!r.settings.passcode, host: (r.players.get(r.host) || {}).name || '',
+    players: [...r.players.values()].map(p => ({ id: p.id, name: p.name, guest: !!p.guest, connected: !!p.connected, total: p.total })),
+  }));
+  function adminCloseRoom(code) {
+    const r = rooms.get(String(code).toUpperCase()); if (!r) return false;
+    r.closed = true; clearTimeout(r.timer); if (r.finish) r.finish();
+    emit(r, 'game:error', { message: 'closed_by_admin' });
+    io.in(r.code).socketsLeave(r.code);
+    dropRoom(r); return true;
+  }
+  return { rooms, adminRooms, adminCloseRoom };
 };

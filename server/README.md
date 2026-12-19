@@ -52,3 +52,16 @@ The server sends these variables, so use any of them in your template: `{{to_ema
 - Database: set `MONGODB_DB` (default `gyan2`). Never use the default `test` database: the collection names `users` and `otps` would clash with the other app and break logins.
 - The Atlas database user needs read/write access to the `gyan2` database (built-in role `readWriteAnyDatabase`, or add `gyan2` to its privileges).
 - Cloudinary: set `CLOUDINARY_FOLDER` (default `gyan2`). Account deletion only removes files inside that folder.
+
+## Admin panel
+Open `https://your-server/admin` (works well on a phone). Sign in with an account whose `role` is `admin`.
+Create the first admin with `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` (see .env.example), start the server once, then delete the password from the env.
+
+What it has: dashboard with charts (players, games, online now, live rooms, open reports), player list and search, player page (ban/unban with reason, warn, log out all devices, edit name,
+reset stats, make or remove admin, delete account, devices, match history, reports about the player), reports (dismiss / warn / ban), matches with filters and the words of every round,
+certificate download, leaderboard, live rooms (close a room), banned list, bad-word list, announcement banner shown in the app, server health with an EmailJS test button,
+action log of everything admins do, and CSV export of players and matches.
+
+Safety: the admin role is checked in the database on every request (a demoted or banned admin is locked out at once), admin login has its own stricter limit (10 tries per 15 minutes),
+an admin cannot ban, demote or delete their own account or the last admin, exports neutralise spreadsheet formulas, and every action is written to the action log.
+Day counts ("today", "this week") use India time. Change it with `ADMIN_TZ_OFFSET_MIN` (minutes from UTC, default 330).

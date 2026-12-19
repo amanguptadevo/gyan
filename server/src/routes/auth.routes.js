@@ -16,7 +16,7 @@ const nameAllowed = n => !isOffensive(n) && !RESERVED.test(String(n).trim());
 const USERNAME = /^[A-Za-z0-9_ ]{3,20}$/, EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const fail = (res, status, error) => res.status(status).json({ error });
 const publicUser = u => ({ id: u.id, name: u.username, email: u.email, avatarUrl: u.avatarUrl || '', emailVerified: !!u.emailVerified, role: u.role, guest: false });
-const session = async (u, req) => ({ ...(await tokens.issueSession(u, req.headers['user-agent'])), user: publicUser(u) });
+const session = async (u, req) => { users.update(u.id, { lastLoginAt: new Date() }).catch(() => {}); return { ...(await tokens.issueSession(u, req.headers['user-agent'])), user: publicUser(u) }; };
 const clean = s => String(s || '').trim();
 
 router.use(authLimiter);
@@ -70,6 +70,7 @@ router.post('/refresh', async (req, res) => {
   const r = await tokens.rotate(String(req.body.refreshToken || ''));
   if (!r) return fail(res, 401, 'unauthorized');
   if (r.user.banned) { await tokens.revoke(r.user.id, r.refreshToken); return fail(res, 403, 'banned'); }
+  users.update(r.user.id, { lastLoginAt: new Date() }).catch(() => {});      // the app refreshes on every launch = last seen
   res.json({ token: r.token, refreshToken: r.refreshToken, user: publicUser(r.user) });
 });
 router.post('/logout', async (req, res) => {
@@ -109,11 +110,7 @@ router.post('/delete-account', async (req, res) => {
   const u = await users.findByIdentifier(clean(req.body.identifier || req.body.email));
   const ok = !!u?.id && !!u.passwordHash && (await bcrypt.compare(String(req.body.password || ''), u.passwordHash));
   if (!ok) return fail(res, 401, 'wrong_credentials');
-  const mine = await matches.forPlayer(u.id, 1000);
-  await cloud.deleteUserAssets(u.id, mine.filter(m => m.certificateUrl).map(m => m.matchId));
-  await matches.anonymize(u.id);
-  await otps.removeAllFor(u.email);
-  await users.remove(u.id);
+  await require('../services/account.service').deleteAccount(u);
   res.json({ ok: true });
 });
 module.exports = router;

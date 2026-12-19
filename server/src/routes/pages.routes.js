@@ -67,4 +67,11 @@ router.get('/join/:code', (req, res) => {
 <p style="text-align:center;opacity:.8">No app yet? Install it, open Multiplayer and type the room ID above.</p></div>
 <script>setTimeout(function(){ location.href = ${JSON.stringify(deep)}; }, 400);</script>`);
 });
+
+// Admin panel page. Anyone can open the page; the data only loads after an admin signs in (see routes/admin.routes.js).
+const fs = require('fs'), path = require('path');
+const PANEL = fs.readFileSync(path.join(__dirname, '..', 'admin', 'panel.html'), 'utf8');
+router.get('/admin', (req, res) => res.set({
+  'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }).type('html').send(PANEL));
 module.exports = router;

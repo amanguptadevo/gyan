@@ -100,4 +100,17 @@ function spinPlan(letter, spins = 5) {
   return { index: idx, finalAngle, durationMs: 4500 };
 }
 
-module.exports = { LETTERS, LEVELS, DICTIONARY, COMMON, pickLetter, makeRoundValues, scoreWord, validateAndScore, bestWord, rank, spinPlan };
+// Words blocked or unblocked from the admin panel take effect at once (no restart).
+const RAW = new Set(words.filter(w => /^[a-z]{2,}$/.test(w)).map(w => w.toUpperCase()));
+const RAW_COMMON = new Set(require('fs').readFileSync(require('path').join(__dirname, 'data', 'common-words.txt'), 'utf8').split(/\r?\n/).map(w => w.trim().toUpperCase()).filter(Boolean));
+function blockWord(word) {
+  const w = String(word).toUpperCase(); DICTIONARY.delete(w);
+  if (COMMON.delete(w)) for (const l of new Set(w)) BY_LETTER[l] = BY_LETTER[l].filter(x => x !== w);
+}
+function unblockWord(word) {
+  const w = String(word).toUpperCase();
+  if (!RAW.has(w) || isBlockedWord(w) || DICTIONARY.has(w)) return;
+  DICTIONARY.add(w);
+  if (RAW_COMMON.has(w)) { COMMON.add(w); for (const l of new Set(w)) BY_LETTER[l].push(w); }
+}
+module.exports = { blockWord, unblockWord, LETTERS, LEVELS, DICTIONARY, COMMON, pickLetter, makeRoundValues, scoreWord, validateAndScore, bestWord, rank, spinPlan };

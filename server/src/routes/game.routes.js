@@ -55,6 +55,11 @@ router.post('/practice/check', practiceLimit, (req, res) => {
     best: engine.bestWord({ letter, values, level: 'school' }) });
 });
 
+// Banner text set in the admin panel. Players see it on the home screen.
+router.get('/announcement', async (req, res) => {
+  const a = await require('../repos/settings').get('announcement', null);
+  res.set('Cache-Control', 'no-store').json(a && a.active && a.text ? { text: a.text } : { text: '' });
+});
 router.get('/config', (req, res) => res.json({
   levels: Object.entries(engine.LEVELS).map(([key, v]) => ({ key, minLen: v.minLen, maxLen: Number.isFinite(v.maxLen) ? v.maxLen : null, bonusSeconds: v.bonusSeconds })),
   rounds: [5, 10, 15, 20], seconds: [30, 45, 60, 90], maxPlayers: 10,

@@ -64,7 +64,8 @@ async function sendOtpEmail({ to, name, code, purpose, minutes }) {
       : res.status === 400 || res.status === 412 || res.status === 422 ? 'Check the template: To Email must be {{to_email}}, Subject {{subject}}, Content {{{html_content}}}. Check the service and template IDs.'
       : res.status === 429 ? 'EmailJS monthly/rate limit reached.' : '';
     console.error(`[email] EmailJS rejected the message: ${res.status} ${body}. ${hint}`);
-    throw Object.assign(new Error('email_failed'), { status: 502, code: 'email_failed' });
+    require('../monitoring').note(`EmailJS ${res.status}: ${body} ${hint}`, 'email');
+    throw Object.assign(new Error('email_failed'), { status: 502, code: 'email_failed', detail: `${res.status} ${body} ${hint}`.trim() });
   }
   return { sent: true };
 }

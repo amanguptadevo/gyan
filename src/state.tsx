@@ -148,12 +148,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
     // the server dropped the room because of an internal error: tell the player and go home
     s.on('game:error', (d: { message?: string }) => {
-      report(new Error('game:error ' + (d?.message ?? 'unknown')), { room: roomRef.current?.code, phase: roomRef.current?.phase });
+      const byAdmin = d?.message === 'closed_by_admin';
+      if (!byAdmin) report(new Error('game:error ' + (d?.message ?? 'unknown')), { room: roomRef.current?.code, phase: roomRef.current?.phase });
       leaving.current = true;
       clearGame(); setStack([{ name: 'home' }]);
       leaving.current = false;
-      Alert.alert('The game stopped', 'Something went wrong on our side and the game was closed. Please start a new one.');
+      if (byAdmin) Alert.alert('Room closed', 'This room was closed by a Gyan 26 administrator.');
+      else Alert.alert('The game stopped', 'Something went wrong on our side and the game was closed. Please start a new one.');
     });
+    // a warning sent from the admin panel (shown only if the player is online at that moment)
+    s.on('admin:warning', (d: { message?: string }) => Alert.alert('Message from the Gyan 26 team', d?.message || 'Please follow the game rules.'));
     s.on('room:update', (r: RoomState) => {
       if (leaving.current) return;
       setServerOffset(r.serverNow - Date.now());

@@ -87,6 +87,7 @@ export const api = {
   deleteAccount: (identifier: string, password: string) => request<{ ok: true }>('/api/auth/delete-account', { identifier, password }),
   guest: (name: string) => request<Session>('/api/auth/guest', { name }),
   leaderboard: () => request<LeaderRow[]>('/api/leaderboard'),
+  announcement: () => request<{ text: string }>('/api/announcement'),    // banner text set in the admin panel
   practiceRound: () => request<PracticeRound>('/api/practice/round'),
   practiceCheck: (word: string, letter: string, values: Record<string, number>) => request<PracticeCheck>('/api/practice/check', { word, letter, values }),
 };

@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { setSoundOn, useSoundOn } from '../sound';
 import { Avatar, Btn, Card, Screen, TriBar } from '../components/ui';
 import { useT } from '../i18n';
+import { api } from '../api';
 import { useApp } from '../state';
 import { C } from '../theme';
 
@@ -28,6 +29,8 @@ export default function HomeScreen() {
   const { user, go, signOut, connected } = useApp();
   const t = useT();
   const soundOn = useSoundOn();
+  const [notice, setNotice] = React.useState('');
+  React.useEffect(() => { api.announcement().then(a => setNotice(a.text || '')).catch(() => setNotice('')); }, []);   // banner from the admin panel
   if (!user) return null;
 
   return (
@@ -47,6 +50,13 @@ export default function HomeScreen() {
           <Ionicons name="settings-outline" size={20} color={C.text} />
         </Pressable>
       </View>
+
+      {!!notice && (
+        <View accessibilityRole="alert" style={{ marginTop: 14, backgroundColor: '#3a2a08', borderColor: C.gold, borderWidth: 1.5, borderRadius: 14, padding: 12, flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+          <Ionicons name="megaphone" size={22} color={C.gold} />
+          <Text style={{ color: C.text, flex: 1, fontWeight: '600' }}>{notice}</Text>
+        </View>
+      )}
 
       <View style={{ alignItems: 'center', marginVertical: 22 }}>
         <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: C.gold, fontSize: 36, fontWeight: '900', letterSpacing: 1, textAlign: 'center' }}>Largest Gyan - 26</Text>

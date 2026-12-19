@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gyan 26 Admin</title>
+<style>
+:root{--bg:#0b1437;--card:#142057;--line:#2a3a85;--gold:#f6c445;--text:#eaf0ff;--muted:#9fb0e6;--red:#ff6b6b;--green:#46d37f;--blue:#5aa2ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,Arial,sans-serif}
+header{position:sticky;top:0;z-index:5;background:#0e1a4d;border-bottom:3px solid;border-image:linear-gradient(90deg,#ff9933 33%,#fff 33% 66%,#138808 66%) 1;padding:10px 14px;display:flex;align-items:center;gap:10px}
+header b{color:var(--gold);font-size:18px;flex:1}header span{color:var(--muted);font-size:13px}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;background:#0b1546;position:sticky;top:50px;z-index:4;-webkit-overflow-scrolling:touch}
+nav button{flex:none;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:20px;padding:7px 14px;font:inherit;cursor:pointer}
+nav button.on{background:var(--gold);color:#0b1437;font-weight:700;border-color:var(--gold)}
+main{max-width:1000px;margin:0 auto;padding:14px}
+h2{margin:6px 0 12px;color:var(--gold)}h3{margin:18px 0 8px;color:var(--gold);font-size:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.stat b{display:block;font-size:26px;color:var(--gold)}.stat span{color:var(--muted);font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+input,select,textarea,button{font:inherit;color:var(--text);background:#0e1a4d;border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+input,select,textarea{min-width:0}textarea{width:100%;min-height:80px}input.grow{flex:1}
+button{cursor:pointer;background:var(--card)}button.gold{background:var(--gold);color:#0b1437;font-weight:700;border-color:var(--gold)}
+button.red{background:#5b1c2a;border-color:var(--red);color:#ffd0d0}button.green{background:#124a2c;border-color:var(--green)}button.sm{padding:5px 10px;font-size:13px}
+button:disabled{opacity:.5}
+.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--muted);font-weight:600}tr.click{cursor:pointer}tr.click:hover{background:#18286b}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;border:1px solid var(--line);color:var(--muted)}
+.tag.red{color:var(--red);border-color:var(--red)}.tag.green{color:var(--green);border-color:var(--green)}.tag.gold{color:var(--gold);border-color:var(--gold)}
+.muted{color:var(--muted)}.err{color:var(--red);margin:8px 0}.ok{color:var(--green);margin:8px 0}
+.chart{display:flex;align-items:flex-end;gap:3px;height:110px;margin-top:8px}.chart div{flex:1;background:var(--blue);border-radius:3px 3px 0 0;min-height:2px;position:relative}
+.chart div.t{background:var(--gold)}.labels{display:flex;gap:3px;font-size:10px;color:var(--muted)}.labels span{flex:1;text-align:center;overflow:hidden}
+.login{max-width:340px;margin:12vh auto;padding:0 16px}.login input{width:100%;margin:6px 0}.login button{width:100%;margin-top:8px}
+.chip{display:inline-flex;gap:6px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:3px 6px 3px 12px;margin:3px}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:4px 10px}.kv div:nth-child(odd){color:var(--muted)}
+a{color:var(--blue)}.pager{display:flex;gap:10px;align-items:center;margin:12px 0}
+</style></head>
+<body><div id="app"></div>
+<script>
+'use strict';
+// ---------- tiny helpers (everything user-typed goes in through textContent, never innerHTML) ----------
+const h = (tag, props, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) { if (v == null || v === false) continue; if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? '' : v); }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return e;
+};
+const $app = document.getElementById('app');
+const fmt = d => (d ? new Date(d).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '-');
+const ERR = { wrong_credentials: 'Wrong email/name or password, or this is not an admin account.', too_many_requests: 'Too many tries. Wait a few minutes.', not_allowed: 'Not allowed.', not_found: 'Not found.',
+  cannot_do_to_yourself: 'You cannot do this to your own account.', remove_admin_first: 'Remove admin rights first.', last_admin: 'This is the last admin.', reason_needed: 'A reason is required.',
+  name_not_allowed: 'That name is not allowed.', name_taken: 'That name is taken.', already_reviewed: 'Already reviewed.', no_account: 'Guests have no account to warn or ban.', email_failed: 'Email failed.',
+  invalid_input: 'Invalid input.', network: 'Cannot reach the server.', server_error: 'Server error.' };
+let tok = sessionStorage.getItem('t'), ref = sessionStorage.getItem('r'), adminName = sessionStorage.getItem('n') || '';
+
+async function raw(path, opt = {}) {
+  const res = await fetch('/api/admin' + path, { ...opt, headers: { 'content-type': 'application/json', ...(tok ? { authorization: 'Bearer ' + tok } : {}) } });
+  return res;
+}
+async function api(path, method, body) {
+  const go = () => raw(path, { method: method || 'GET', body: body === undefined ? undefined : JSON.stringify(body) });
+  let res;
+  try { res = await go(); } catch { throw new Error(ERR.network); }
+  if (res.status === 401 && ref) {                      // access token expired: swap it once
+    const r = await fetch('/api/auth/refresh', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ refreshToken: ref }) });
+    if (r.ok) { const j = await r.json(); tok = j.token; ref = j.refreshToken; sessionStorage.setItem('t', tok); sessionStorage.setItem('r', ref); res = await go(); } else return logout();
+  }
+  if (res.status === 401) return logout();
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(ERR[j.error] || j.detail || j.error || 'Something went wrong'); e.detail = j.detail; throw e; }
+  return j;
+}
+function logout() { tok = ref = null; sessionStorage.clear(); drawLogin(); throw new Error('signed out'); }
+const guard = (box, fn) => async (...a) => { try { box.textContent = ''; await fn(...a); } catch (e) { if (e.message !== 'signed out') box.append(h('div', { class: 'err' }, e.message)); } };
+
+// ---------- login ----------
+function drawLogin(msg) {
+  const id = h('input', { placeholder: 'Admin email or name', autocomplete: 'username', autocapitalize: 'none' });
+  const pw = h('input', { type: 'password', placeholder: 'Password', autocomplete: 'current-password' });
+  const out = h('div');
+  const go = async () => {
+    out.textContent = '';
+    try {
+      const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identifier: id.value, password: pw.value }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) return out.append(h('div', { class: 'err' }, ERR[j.error] || 'Login failed'));
+      tok = j.token; ref = j.refreshToken; adminName = j.name; sessionStorage.setItem('t', tok); sessionStorage.setItem('r', ref); sessionStorage.setItem('n', adminName); drawShell();
+    } catch { out.append(h('div', { class: 'err' }, ERR.network)); }
+  };
+  pw.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  $app.replaceChildren(h('div', { class: 'login' }, h('h2', null, 'Gyan 26 Admin'), msg && h('div', { class: 'muted' }, msg), id, pw, h('button', { class: 'gold', onclick: go }, 'Sign in'), out));
+}
+
+// ---------- shell + tabs ----------
+const TABS = [['dash', 'Dashboard'], ['players', 'Players'], ['reports', 'Reports'], ['matches', 'Matches'], ['board', 'Leaderboard'], ['rooms', 'Live rooms'],
+  ['banned', 'Banned'], ['words', 'Bad words'], ['notice', 'Announcement'], ['health', 'Health'], ['log', 'Action log'], ['export', 'Export']];
+let main, navEl, timer;
+function drawShell() {
+  main = h('main'); navEl = h('nav');
+  TABS.forEach(([k, t]) => navEl.append(h('button', { 'data-k': k, onclick: () => show(k) }, t)));
+  $app.replaceChildren(h('header', null, h('b', null, 'Gyan 26 Admin'), h('span', null, adminName), h('button', { class: 'sm', onclick: async () => { try { await fetch('/api/auth/logout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ refreshToken: ref }) }); } catch {} tok = ref = null; sessionStorage.clear(); drawLogin(); } }, 'Log out')), navEl, main);
+  show(location.hash.slice(1) || 'dash');
+}
+function show(k, arg) {
+  if (!VIEWS[k]) k = 'dash'; clearInterval(timer); location.hash = k;
+  navEl.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === (k === 'user' ? 'players' : k === 'match' ? 'matches' : k)));
+  const box = h('div'); main.replaceChildren(box); VIEWS[k](box, arg);
+}
+const tag = (t, c) => h('span', { class: 'tag ' + (c || '') }, t);
+const pager = (page, total, per, go) => h('div', { class: 'pager' }, h('button', { class: 'sm', disabled: page <= 1, onclick: () => go(page - 1) }, 'Previous'), h('span', { class: 'muted' }, `Page ${page} of ${Math.max(1, Math.ceil(total / per))}  (${total} total)`), h('button', { class: 'sm', disabled: page * per >= total, onclick: () => go(page + 1) }, 'Next'));
+const table = (head, rows) => h('div', { class: 'wrap' }, h('table', null, h('thead', null, h('tr', null, head.map(x => h('th', null, x)))), h('tbody', null, rows)));
+const empty = t => h('div', { class: 'muted card' }, t);
+
+// ---------- views ----------
+const VIEWS = {
+  async dash(box) {
+    const o = await api('/overview').catch(e => { box.append(h('div', { class: 'err' }, e.message)); });
+    if (!o) return;
+    const stat = (n, l, go) => h('div', { class: 'card stat', onclick: go, style: go ? 'cursor:pointer' : '' }, h('b', null, n), h('span', null, l));
+    const chart = (title, data) => { const max = Math.max(1, ...data.map(d => d.count)); return h('div', { class: 'card', style: 'margin-top:12px' }, h('b', null, title),
+      h('div', { class: 'chart' }, data.map((d, i) => h('div', { class: i === data.length - 1 ? 't' : '', style: `height:${Math.max(2, d.count / max * 100)}%`, title: `${d.day}: ${d.count}` }))),
+      h('div', { class: 'labels' }, data.map((d, i) => h('span', null, i % 2 ? '' : d.day.slice(8))))); };
+    box.append(h('h2', null, 'Dashboard'), h('div', { class: 'grid' },
+      stat(o.players.total, 'Total players', () => show('players')), stat(o.players.verified, 'Verified players'), stat(o.players.newToday, 'New today'), stat(o.players.newWeek, 'New this week'),
+      stat(o.games.today, 'Games today'), stat(o.games.week, 'Games this week'), stat(o.games.total, 'Games in total'),
+      stat(o.online, 'Connected now'), stat(o.liveRooms, 'Live rooms', () => show('rooms')), stat(o.openReports, 'Open reports', () => show('reports')), stat(o.players.banned, 'Banned players', () => show('banned'))),
+      chart('New players per day (last 14 days, highlighted = today)', o.usersPerDay), chart('Games per day (last 14 days)', o.gamesPerDay));
+  },
+
+  async players(box) {
+    let q = '', filter = 'all', page = 1;
+    const list = h('div'), qi = h('input', { class: 'grow', placeholder: 'Search name or email', onkeydown: e => { if (e.key === 'Enter') { q = qi.value; page = 1; load(); } } });
+    const fs = h('select', { onchange: () => { filter = fs.value; page = 1; load(); } }, [['all', 'All players'], ['unverified', 'Not verified'], ['banned', 'Banned'], ['admins', 'Admins']].map(([v, t]) => h('option', { value: v }, t)));
+    box.append(h('h2', null, 'Players'), h('div', { class: 'row' }, qi, fs, h('button', { class: 'gold', onclick: () => { q = qi.value; page = 1; load(); } }, 'Search')), list);
+    const load = guard(list, async () => {
+      const r = await api(`/users?q=${encodeURIComponent(q)}&filter=${filter}&page=${page}`);
+      list.replaceChildren(r.rows.length ? table(['Name', 'Email', 'Verified', 'Games', 'Wins', 'Points', 'Joined', 'Last login', ''], r.rows.map(u =>
+        h('tr', { class: 'click', onclick: () => show('user', u.id) }, h('td', null, u.name, ' ', u.role === 'admin' && tag('admin', 'gold'), u.banned && tag('banned', 'red')), h('td', null, u.email), h('td', null, u.emailVerified ? tag('yes', 'green') : tag('no', 'red')),
+          h('td', null, u.stats.games), h('td', null, u.stats.wins), h('td', null, u.stats.points), h('td', null, fmt(u.createdAt)), h('td', null, fmt(u.lastLoginAt)), h('td', null, '>')))) : empty('No players found.'),
+        pager(page, r.total, 20, p => { page = p; load(); }));
+    }); load();
+  },
+
+  async user(box, id) {
+    const info = h('div'), msg = h('div');
+    box.append(h('button', { class: 'sm', onclick: () => show('players') }, '< Players'), msg, info);
+    const act = (label, cls, fn) => h('button', { class: 'sm ' + (cls || ''), onclick: guard(msg, async () => { await fn(); if (!label.startsWith('Delete')) { msg.append(h('div', { class: 'ok' }, 'Done.')); load(); } }) }, label);
+    const load = guard(msg, async () => {
+      const d = await api('/users/' + encodeURIComponent(id)), u = d.user;
+      info.replaceChildren(
+        h('h2', null, u.name, ' ', u.role === 'admin' && tag('admin', 'gold'), u.banned && tag('banned', 'red'), d.online && tag('online', 'green')),
+        h('div', { class: 'card kv' }, ...[['Email', u.email], ['Verified', u.emailVerified ? 'yes' : 'no'], ['Games / wins / points', `${u.stats.games} / ${u.stats.wins} / ${u.stats.points}`], ['Joined', fmt(u.createdAt)], ['Last login', fmt(u.lastLoginAt)],
+          ['Warnings', u.warnings + (u.lastWarning ? ` (last: ${u.lastWarning})` : '')], ['Ban reason', u.banned ? u.banReason : '-'], ['User id', u.id]].flatMap(([k, v]) => [h('div', null, k), h('div', null, v)])),
+        h('h3', null, 'Actions'), h('div', { class: 'row' },
+          u.banned ? act('Unban', 'green', () => api(`/users/${u.id}/unban`, 'POST', {})) : act('Ban...', 'red', async () => { const r = prompt('Reason for the ban (the player is logged out at once):'); if (!r) throw new Error('Cancelled'); await api(`/users/${u.id}/ban`, 'POST', { reason: r }); }),
+          act('Warn...', '', async () => { const n = prompt('Warning message for the player:', 'Please follow the game rules.'); if (!n) throw new Error('Cancelled'); await api(`/users/${u.id}/warn`, 'POST', { note: n }); }),
+          act('Log out all devices', '', () => api(`/users/${u.id}/logout`, 'POST', {})),
+          act('Edit name...', '', async () => { const n = prompt('New player name (3 to 20 letters or numbers):', u.name); if (!n) throw new Error('Cancelled'); await api(`/users/${u.id}/rename`, 'POST', { name: n }); }),
+          act('Reset stats', '', async () => { if (!confirm('Set games, wins and points to 0?')) throw new Error('Cancelled'); await api(`/users/${u.id}/reset-stats`, 'POST', {}); }),
+          act(u.role === 'admin' ? 'Remove admin' : 'Make admin', '', async () => { if (!confirm(u.role === 'admin' ? 'Remove admin rights?' : 'Give this player full admin rights?')) throw new Error('Cancelled'); await api(`/users/${u.id}/role`, 'POST', { role: u.role === 'admin' ? 'user' : 'admin' }); }),
+          act('Delete account...', 'red', async () => { if (prompt(`This cannot be undone. Type the player name (${u.name}) to delete the account:`) !== u.name) throw new Error('Cancelled'); await api('/users/' + u.id, 'DELETE'); show('players'); })),
+        h('h3', null, `Devices signed in (${u.devices.length})`), u.devices.length ? table(['Device', 'Signed in', 'Expires'], u.devices.map(x => h('tr', null, h('td', null, x.device), h('td', null, fmt(x.createdAt)), h('td', null, fmt(x.expiresAt))))) : empty('None.'),
+        h('h3', null, 'Recent matches'), d.matches.length ? table(['Date', 'Mode', 'Level', 'Rank', 'Points', ''], d.matches.map(m => h('tr', { class: 'click', onclick: () => show('match', m.matchId) }, h('td', null, fmt(m.date)), h('td', null, m.mode), h('td', null, m.level), h('td', null, m.rank + ' of ' + m.players), h('td', null, m.total), h('td', null, '>')))) : empty('No matches.'),
+        h('h3', null, `Reports about this player (${d.reports.length})`), d.reports.length ? table(['Date', 'By', 'Reason', 'Note', 'Status'], d.reports.map(r => h('tr', null, h('td', null, fmt(r.createdAt)), h('td', null, r.reporterName), h('td', null, r.reason.replace(/_/g, ' ')), h('td', null, r.note), h('td', null, r.status + (r.action ? ' (' + r.action + ')' : ''))))) : empty('None.'));
+    }); load();
+  },
+
+  async reports(box) {
+    let status = 'open', page = 1; const list = h('div');
+    const sel = h('select', { onchange: () => { status = sel.value; page = 1; load(); } }, [['open', 'Open'], ['reviewed', 'Reviewed'], ['all', 'All']].map(([v, t]) => h('option', { value: v }, t)));
+    box.append(h('h2', null, 'Reports'), h('div', { class: 'row' }, sel), list);
+    const load = guard(list, async () => {
+      const r = await api(`/reports?status=${status}&page=${page}`);
+      list.replaceChildren(...(r.rows.length ? r.rows.map(x => {
+        const note = h('input', { class: 'grow', placeholder: 'Admin note (optional)' }), out = h('div');
+        const doIt = a => guard(out, async () => { if (a === 'ban' && !confirm('Ban ' + x.reportedName + '?')) return; await api('/reports/' + x.id, 'POST', { action: a, note: note.value }); load(); });
+        return h('div', { class: 'card', style: 'margin-bottom:10px' },
+          h('div', null, h('b', null, x.reportedName), ' reported by ', x.reporterName, ' ', tag(x.reason.replace(/_/g, ' '), 'gold'), ' ', x.status === 'reviewed' && tag(x.action || 'reviewed', 'green')),
+          h('div', { class: 'muted' }, `Room ${x.roomCode || '-'} ${x.roomName ? '(' + x.roomName + ')' : ''} - ${fmt(x.createdAt)}`), x.note && h('div', null, '"', x.note, '"'),
+          x.status === 'open' ? h('div', { class: 'row' }, note, h('button', { class: 'sm', onclick: doIt('dismiss') }, 'Dismiss'), h('button', { class: 'sm', onclick: doIt('warn') }, 'Warn'), h('button', { class: 'sm red', onclick: doIt('ban') }, 'Ban'),
+            h('button', { class: 'sm', onclick: () => x.reportedId.startsWith('g_') ? alert('Guest: no account') : show('user', x.reportedId) }, 'Open player')) : h('div', { class: 'muted' }, `Reviewed by ${x.reviewedBy} ${fmt(x.reviewedAt)} ${x.adminNote ? '- ' + x.adminNote : ''}`), out);
+      }) : [empty('No reports here.')]), pager(page, r.total, 20, p => { page = p; load(); }));
+    }); load();
+  },
+
+  async matches(box) {
+    let f = { mode: '', level: '', from: '', to: '' }, page = 1; const list = h('div');
+    const sel = (k, opts) => h('select', { onchange: e => { f[k] = e.target.value; } }, opts.map(([v, t]) => h('option', { value: v }, t)));
+    box.append(h('h2', null, 'Matches'), h('div', { class: 'row' }, sel('mode', [['', 'Single + multi'], ['single', 'Single player'], ['multi', 'Multiplayer']]), sel('level', [['', 'All levels'], ['junior', 'Junior'], ['school', 'School'], ['college', 'College'], ['phd', 'PhD']]),
+      h('input', { type: 'date', onchange: e => { f.from = e.target.value; } }), h('span', { class: 'muted' }, 'to'), h('input', { type: 'date', onchange: e => { f.to = e.target.value; } }), h('button', { class: 'gold', onclick: () => { page = 1; load(); } }, 'Filter')), list);
+    const load = guard(list, async () => {
+      const r = await api(`/matches?mode=${f.mode}&level=${f.level}&from=${f.from}&to=${f.to}&page=${page}`);
+      list.replaceChildren(r.rows.length ? table(['Date', 'Room', 'Mode', 'Level', 'Rounds', 'Players (points)'], r.rows.map(m => h('tr', { class: 'click', onclick: () => show('match', m.matchId) },
+        h('td', null, fmt(m.date)), h('td', null, m.code), h('td', null, m.mode), h('td', null, m.level), h('td', null, m.rounds), h('td', null, m.players.map(p => `${p.name} (${p.total})`).join(', ')))))
+        : empty('No matches found.'), pager(page, r.total, 20, p => { page = p; load(); }));
+    }); load();
+  },
+
+  async match(box, id) {
+    const info = h('div'), msg = h('div'); box.append(h('button', { class: 'sm', onclick: () => show('matches') }, '< Matches'), msg, info);
+    guard(msg, async () => {
+      const m = await api('/matches/' + encodeURIComponent(id));
+      info.append(h('h2', null, `Match ${m.code}`), h('div', { class: 'muted' }, `${fmt(m.date)} - ${m.mode} - ${m.level} - ${m.rounds} rounds`),
+        h('h3', null, 'Players'), table(['Rank', 'Name', 'Points', 'Certificate'], m.players.map(p => h('tr', null, h('td', null, p.rank), h('td', null, p.name), h('td', null, p.total),
+          h('td', null, p.certificate ? h('a', { href: `/api/certificate/${encodeURIComponent(m.matchId)}/${encodeURIComponent(p.id)}.png`, target: '_blank', rel: 'noopener', download: `certificate-${p.name}.png` }, 'Download') : '-')))),
+        h('h3', null, 'Rounds and words'), ...(m.history || []).map(r => h('div', { class: 'card', style: 'margin-bottom:8px' }, h('b', null, `Round ${r.round}: letter ${r.letter} = ${r.values ? r.values[r.letter] : ''}`),
+          r.best && h('span', { class: 'muted' }, `  (best possible: ${r.best.word} ${r.best.points})`),
+          table(['Player', 'Word', 'Points', 'Note'], r.results.map(x => h('tr', null, h('td', null, x.name), h('td', null, x.word || '-'), h('td', null, x.points), h('td', null, x.ok ? (x.auto ? 'auto-submitted' : '') : String(x.reason || '').replace(/_/g, ' '))))))));
+    })();
+  },
+
+  async board(box) {
+    const list = h('div'), msg = h('div'); box.append(h('h2', null, 'Leaderboard'), msg, list);
+    const load = guard(msg, async () => {
+      const rows = await api('/leaderboard');
+      list.replaceChildren(rows.length ? table(['#', 'Player', 'Games', 'Wins', 'Points', ''], rows.map((u, i) => h('tr', null, h('td', null, i + 1), h('td', null, h('a', { href: '#', onclick: e => { e.preventDefault(); show('user', u.id); } }, u.name)), h('td', null, u.games), h('td', null, u.wins), h('td', null, u.points),
+        h('td', null, h('button', { class: 'sm red', onclick: guard(msg, async () => { if (!confirm(`Reset stats of ${u.name} to 0?`)) return; await api(`/users/${u.id}/reset-stats`, 'POST', {}); load(); }) }, 'Reset stats'))))) : empty('Nobody has played yet.'));
+    }); load();
+  },
+
+  async rooms(box) {
+    const list = h('div'), msg = h('div'); box.append(h('h2', null, 'Live rooms'), h('div', { class: 'muted' }, 'Refreshes every 10 seconds.'), msg, list);
+    const load = guard(msg, async () => {
+      const rows = await api('/rooms');
+      list.replaceChildren(rows.length ? table(['Room', 'Name', 'Mode', 'Level', 'Phase', 'Round', 'Host', 'Players', ''], rows.map(r => h('tr', null, h('td', null, r.code, r.locked ? ' (locked)' : ''), h('td', null, r.name), h('td', null, r.mode), h('td', null, r.level), h('td', null, r.phase), h('td', null, `${r.round}/${r.rounds}`), h('td', null, r.host),
+        h('td', null, r.players.map(p => p.name + (p.connected ? '' : ' (offline)')).join(', ')), h('td', null, h('button', { class: 'sm red', onclick: guard(msg, async () => { if (!confirm('Close room ' + r.code + '? Players are sent back.')) return; await api(`/rooms/${r.code}/close`, 'POST', {}); load(); }) }, 'Close'))))) : empty('No rooms running right now.'));
+    }); load(); timer = setInterval(load, 10000);
+  },
+
+  async banned(box) {
+    const list = h('div'), msg = h('div'); box.append(h('h2', null, 'Banned players'), msg, list);
+    const load = guard(msg, async () => {
+      const r = await api('/banned');
+      list.replaceChildren(r.rows.length ? table(['Player', 'Email', 'Reason', ''], r.rows.map(u => h('tr', null, h('td', null, u.name), h('td', null, u.email), h('td', null, u.banReason), h('td', null, h('button', { class: 'sm green', onclick: guard(msg, async () => { await api(`/users/${u.id}/unban`, 'POST', {}); load(); }) }, 'Unban'))))) : empty('Nobody is banned.'));
+    }); load();
+  },
+
+  async words(box) {
+    const chips = h('div'), msg = h('div'), inp = h('input', { class: 'grow', placeholder: 'Add a bad word (letters only)', autocapitalize: 'none' });
+    box.append(h('h2', null, 'Bad words'), h('div', { class: 'muted' }, 'Blocked from player names, room names and the game word list. The built-in list always stays on.'), h('div', { class: 'row' }, inp, h('button', { class: 'gold', onclick: guard(msg, async () => { const r = await api('/badwords', 'POST', { word: inp.value }); inp.value = ''; draw(r.words); }) }, 'Add')), msg, chips);
+    const draw = words => chips.replaceChildren(...(words.length ? words.map(w => h('span', { class: 'chip' }, w, h('button', { class: 'sm', onclick: guard(msg, async () => { draw((await api('/badwords/' + encodeURIComponent(w), 'DELETE')).words); }) }, 'x'))) : [empty('No extra words yet.')]));
+    guard(msg, async () => draw((await api('/badwords')).words))();
+  },
+
+  async notice(box) {
+    const msg = h('div'), ta = h('textarea', { maxlength: 200, placeholder: 'For example: Maintenance tonight at 10 PM' }), on = h('input', { type: 'checkbox' });
+    box.append(h('h2', null, 'Announcement banner'), h('div', { class: 'muted' }, 'Shown on the home screen of the app. Max 200 characters.'), ta, h('div', { class: 'row' }, h('label', null, on, ' Show in the app'), h('button', { class: 'gold', onclick: guard(msg, async () => { await api('/announcement', 'PUT', { text: ta.value, active: on.checked }); msg.append(h('div', { class: 'ok' }, 'Saved.')); }) }, 'Save')), msg);
+    guard(msg, async () => { const a = await api('/announcement'); ta.value = a.text || ''; on.checked = !!a.active; })();
+  },
+
+  async health(box) {
+    const msg = h('div'), body = h('div'), to = h('input', { class: 'grow', type: 'email', placeholder: 'Send a test email to...' }), tmsg = h('div');
+    box.append(h('h2', null, 'Server health'), msg, body, h('h3', null, 'Test EmailJS'), h('div', { class: 'row' }, to, h('button', { class: 'gold', onclick: guard(tmsg, async () => { const r = await api('/test-email', 'POST', { to: to.value }); tmsg.append(h('div', { class: 'ok' }, r.note)); }) }, 'Send test')), tmsg);
+    guard(msg, async () => {
+      const x = await api('/health'), bad = v => /NOT|UNSAFE|Memory|off|not configured/i.test(v);
+      body.append(h('div', { class: 'card kv' }, ...[['Database', x.database], ['Email', x.email], ['Cloudinary', x.cloudinary], ['Crash reports', x.sentry], ['Login secrets', x.loginSecrets], ['Uptime', x.uptimeMinutes + ' min'], ['Memory', x.memoryMB + ' MB'], ['Node', x.node]]
+        .flatMap(([k, v]) => [h('div', null, k), h('div', { style: bad(v) ? 'color:var(--red)' : '' }, v)])), h('h3', null, 'Recent problems (since the last restart)'),
+        x.errors.length ? table(['Time', 'Where', 'Message'], x.errors.map(e => h('tr', null, h('td', null, fmt(e.time)), h('td', null, e.where), h('td', { style: 'white-space:normal' }, e.message)))) : empty('No problems recorded.'));
+    })();
+  },
+
+  async log(box) {
+    let page = 1; const list = h('div'); box.append(h('h2', null, 'Action log'), list);
+    const load = guard(list, async () => {
+      const r = await api('/log?page=' + page);
+      list.replaceChildren(r.rows.length ? table(['When', 'Admin', 'Action', 'Target', 'Detail'], r.rows.map(x => h('tr', null, h('td', null, fmt(x.createdAt)), h('td', null, x.adminName), h('td', null, x.action.replace(/_/g, ' ')), h('td', null, x.targetName || x.targetId || ''), h('td', { style: 'white-space:normal' }, x.detail || ''))))
+        : empty('Nothing logged yet.'), pager(page, r.total, 50, p => { page = p; load(); }));
+    }); load();
+  },
+
+  async export(box) {
+    const msg = h('div');
+    const dl = (path, name) => guard(msg, async () => {
+      const res = await raw(path); if (!res.ok) throw new Error(ERR.not_allowed);
+      const a = h('a', { href: URL.createObjectURL(await res.blob()), download: name }); document.body.append(a); a.click(); a.remove();
+    });
+    box.append(h('h2', null, 'Export'), h('div', { class: 'muted' }, 'Spreadsheet files (CSV) you can open in Excel or Google Sheets. Exports are written to the action log.'),
+      h('div', { class: 'row' }, h('button', { class: 'gold', onclick: dl('/export/players.csv', 'gyan26-players.csv') }, 'Download players'), h('button', { class: 'gold', onclick: dl('/export/matches.csv', 'gyan26-matches.csv') }, 'Download matches')), msg);
+  },
+};
+
+if (tok) { api('/me').then(drawShell).catch(() => {}); } else drawLogin();
+</script></body></html>
