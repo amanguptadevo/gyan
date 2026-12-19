@@ -23,8 +23,10 @@ async function setCertificateUrl(matchId, playerId, url) {
   const p = mem.find(x => x.matchId === matchId)?.final.find(f => f.id === playerId); if (p) p.certificateUrl = url;
 }
 async function forPlayer(playerId, limit = 20) {              // match history for one user (no round-by-round detail)
+  // result: "win" = first place in a multiplayer game, "loss" = any other place, "solo" = single-player run
   const pick = m => { const me = m.final.find(f => f.id === playerId);
-    return { matchId: m.matchId, mode: m.mode, level: m.level, date: m.date, rank: me.rank, total: me.total, players: m.final.length, certificate: me.certificate, certificateUrl: me.certificateUrl || null }; };
+    return { matchId: m.matchId, code: m.code, mode: m.mode, level: m.level, date: m.date, rounds: (m.settings && m.settings.rounds) || null, rank: me.rank, total: me.total, players: m.final.length,
+      result: m.mode === 'single' ? 'solo' : me.rank === 1 ? 'win' : 'loss', certificate: me.certificate && me.certificate !== 'false' ? me.certificate : null, certificateUrl: me.certificateUrl || null }; };
   if (usingMongo()) return (await M().find({ 'final.id': playerId }).sort({ date: -1 }).limit(limit).select('-history').lean()).map(pick);
   return mem.filter(m => m.final.some(f => f.id === playerId)).sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, limit).map(pick);
 }

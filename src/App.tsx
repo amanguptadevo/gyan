@@ -20,6 +20,7 @@ import LeaderboardScreen from './screens/LeaderboardScreen';
 import MultiScreen from './screens/MultiScreen';
 import RoomScreen from './screens/RoomScreen';
 import SettingsScreen from './screens/SettingsScreen';
+import HistoryScreen from './screens/HistoryScreen';
 import SingleScreen from './screens/SingleScreen';
 import { initBlocked } from './blocked';
 import { initPrefs } from './prefs';
@@ -47,6 +48,7 @@ function pick(name: string) {
     case 'howto': return <HowToScreen />;
     case 'rules': return <RulesScreen />;
     case 'settings': return <SettingsScreen />;
+    case 'history': return <HistoryScreen />;
     default: return <HomeScreen />;
   }
 }

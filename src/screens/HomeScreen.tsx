@@ -69,6 +69,7 @@ export default function HomeScreen() {
       <View style={{ gap: 14 }}>
         <Tile icon="person" title={t('single')} sub={t('single_sub')} color={C.gold} onPress={() => go('single')} />
         <Tile icon="people" title={t('multi')} sub={t('multi_sub')} color={C.orange} onPress={() => go('multi')} />
+        {!user.guest && <Tile icon="time" title="My matches" sub="Wins, losses and your certificates" color={C.green} onPress={() => go('history')} />}
         <Tile icon="trophy" title={t('leaderboard')} sub={t('leader_sub')} color="#7fb6ff" onPress={() => go('leaderboard')} />
       </View>
 

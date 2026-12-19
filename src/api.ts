@@ -73,6 +73,10 @@ async function request<T>(path: string, body?: unknown, authToken?: string): Pro
   }
 }
 
+export interface HistoryMatch { matchId: string; code: string; mode: 'single' | 'multi'; level: string; date: string; rounds: number | null; rank: number; total: number; players: number; result: 'win' | 'loss' | 'solo'; certificate: string | null }
+export interface History { summary: { games: number; wins: number; losses: number; solo: number; points: number; bestScore: number; certificates: number; winRate: number }; matches: HistoryMatch[] }
+export const getAuthed = <T,>(path: string, token: string) => request<T>(path, undefined, token);
+
 export interface Session { token: string; refreshToken?: string; user: User }
 export interface Registered { needsVerification: true; email: string }
 export const api = {

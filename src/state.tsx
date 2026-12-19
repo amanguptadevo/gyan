@@ -2,15 +2,16 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { Alert, BackHandler, Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { io, Socket } from 'socket.io-client';
-import { api, errText, getBase, loadBase, Session } from './api';
+import { api, errText, getAuthed, getBase, loadBase, Session } from './api';
 import { report, setMonitoringUser } from './monitoring';
 import { isBlocked } from './blocked';
 import type { Feedback, FinalEvent, Reaction, RoomState, RoundResultEvent, SpinEvent, User } from './types';
 
-export type RouteName = 'home' | 'single' | 'multi' | 'create' | 'room' | 'certificate' | 'leaderboard' | 'howto' | 'rules' | 'settings';
+export type RouteName = 'home' | 'single' | 'multi' | 'create' | 'room' | 'certificate' | 'leaderboard' | 'howto' | 'rules' | 'settings' | 'history';
 export interface Route { name: RouteName; params?: any }
 
 interface Ctx {
+  authedGet: <T>(path: string) => Promise<T>;    // GET with the player's login; renews the login once if it has expired
   ready: boolean;
   user: User | null;
   signIn: (s: Session) => Promise<void>;
@@ -101,6 +102,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const clearGame = useCallback(() => {
     setReactions([]); setRoom(null); setSpin(null); setCountdown(null); setResult(null); setFinal(null); setFeedback(null);
+  }, []);
+
+  const authedGet = useCallback(async <T,>(path: string): Promise<T> => {
+    const s = sessRef.current; if (!s) throw new Error('unauthorized');
+    try { return await getAuthed<T>(path, s.token); }
+    catch (e) {
+      if (!(e instanceof Error) || e.message !== 'unauthorized' || !s.refreshToken) throw e;
+      const n = await api.refresh(s.refreshToken); sessRef.current = n; setToken(n.token);
+      await AsyncStorage.setItem('gyan.session', JSON.stringify(n)).catch(() => {});
+      return getAuthed<T>(path, n.token);
+    }
   }, []);
 
   const signIn = useCallback(async (s: Session) => {
@@ -272,7 +284,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [back, confirmLeave]);
 
   return (
-    <AppCtx.Provider value={{ ready, user, signIn, signOut, route, go, back, socket, connected, offline, send, room, spin, countdown, result, final, feedback, setFeedback, serverOffset, openRoom, leaveRoom, rematch, confirmLeave, deleteAccount, reactions, react }}>
+    <AppCtx.Provider value={{ authedGet, ready, user, signIn, signOut, route, go, back, socket, connected, offline, send, room, spin, countdown, result, final, feedback, setFeedback, serverOffset, openRoom, leaveRoom, rematch, confirmLeave, deleteAccount, reactions, react }}>
       {children}
     </AppCtx.Provider>
   );
