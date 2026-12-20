@@ -34,7 +34,7 @@ interface Props {
   onDone?: () => void;
 }
 
-export default function Wheel({ size, values, letter, finalAngle, durationMs, runKey, still, onDone }: Props) {
+function WheelView({ size, values, letter, finalAngle, durationMs, runKey, still, onDone }: Props) {
   const rot = useRef(new Animated.Value(0)).current;
   const ptr = useRef(new Animated.Value(0)).current;      // pointer flick, in degrees
   const [stopped, setStopped] = useState(!!still);
@@ -55,11 +55,14 @@ export default function Wheel({ size, values, letter, finalAngle, durationMs, ru
       const gap = at - lastAt; lastAt = at;
       timers.push(setTimeout(() => {
         const now = Date.now();
-        // the pointer is pushed to the right by the peg, then springs back; a slower tick pushes it further
-        ptr.stopAnimation();
-        ptr.setValue(-(6 + Math.min(1, gap / 180) * 24));
-        Animated.spring(ptr, { toValue: 0, friction: 4, tension: 220, useNativeDriver: true }).start();
-        if (now - lastSound >= 45) { lastSound = now; play('tick'); if (total - k < 12) buzz.tick(); }
+        // Light on purpose: this runs ~130 times in 4.5 s. The pointer only flicks when the wheel is slow enough to see it,
+        // and the tick sound is capped, so the phone's JS thread is never flooded.
+        if (gap >= 40) {
+          ptr.stopAnimation();
+          ptr.setValue(-(6 + Math.min(1, gap / 180) * 24));
+          Animated.spring(ptr, { toValue: 0, friction: 4, tension: 220, useNativeDriver: true }).start();
+        }
+        if (now - lastSound >= 90) { lastSound = now; play('tick'); if (total - k < 8) buzz.tick(); }
       }, at));
     }
     return () => { anim.stop(); timers.forEach(clearTimeout); };
@@ -68,14 +71,14 @@ export default function Wheel({ size, values, letter, finalAngle, durationMs, ru
 
   const c = size / 2;
   const R = c - 4, rIn = R * 0.3;
-  const slices = useMemo(() => LETTERS.map((L, i) => {
+  // The 26 wedges and 52 labels are built ONCE per spin. (They used to be rebuilt when the wheel stopped, which froze weak phones.)
+  const slice = (L: string, i: number, win: boolean) => {
     const d0 = i * SLICE, d1 = (i + 1) * SLICE, mid = d0 + SLICE / 2;
-    const win = stopped && L === letter;
     const blue = i % 2 === 0;
     const fill = win ? C.gold : blue ? '#1b6fe0' : '#ff9933';
     const ink = win ? C.dark : blue ? '#ffffff' : C.dark;
     return (
-      <G key={L}>
+      <G key={L + (win ? '*' : '')}>
         <Path d={wedge(c, rIn, R, d0, d1)} fill={fill} stroke="#0b1437" strokeWidth={1.5} />
         <G rotation={mid} origin={`${c}, ${c}`}>
           <SText x={c} y={c - R * 0.86 + size * 0.026} fontSize={size * 0.066} fontFamily={FONT.extrabold} fill={ink} textAnchor="middle">{L}</SText>
@@ -83,7 +86,9 @@ export default function Wheel({ size, values, letter, finalAngle, durationMs, ru
         </G>
       </G>
     );
-  }), [values, letter, stopped, size, c, R, rIn]);
+  };
+  const slices = useMemo(() => LETTERS.map((L, i) => slice(L, i, false)), [values, size]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const winnerIdx = LETTERS.indexOf(letter);
 
   const deg = rot.interpolate({ inputRange: [0, Math.max(1, finalAngle)], outputRange: ['0deg', `${finalAngle}deg`] });
   const ptrH = 30;
@@ -94,6 +99,7 @@ export default function Wheel({ size, values, letter, finalAngle, durationMs, ru
         <Svg width={size} height={size}>
           <Circle cx={c} cy={c} r={R + 2} fill="#0b1437" stroke={C.gold} strokeWidth={3} />
           {slices}
+          {stopped && winnerIdx >= 0 && slice(letter, winnerIdx, true)}   {/* only the winning wedge is drawn again, in gold */}
           <Circle cx={c} cy={c} r={rIn} fill="#0b1437" stroke={C.gold} strokeWidth={3} />
           <SText x={c} y={c - 2} fontSize={size * 0.062} fontFamily={FONT.extrabold} fill={C.gold} textAnchor="middle">GYAN</SText>
           <SText x={c} y={c + size * 0.06} fontSize={size * 0.062} fontFamily={FONT.extrabold} fill={C.gold} textAnchor="middle">26</SText>
@@ -108,3 +114,7 @@ export default function Wheel({ size, values, letter, finalAngle, durationMs, ru
     </View>
   );
 }
+
+// The parent screen re-renders often (timers, scores). The wheel only needs to redraw when its own numbers change.
+export default React.memo(WheelView, (a, b) => a.size === b.size && a.values === b.values && a.letter === b.letter && a.finalAngle === b.finalAngle
+  && a.durationMs === b.durationMs && a.runKey === b.runKey && a.still === b.still);

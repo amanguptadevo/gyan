@@ -66,7 +66,8 @@ function Root() {
 
 function App() {
   const [fontsReady] = useFonts({ Baloo2_400Regular, Baloo2_500Medium, Baloo2_600SemiBold, Baloo2_700Bold, Baloo2_800ExtraBold, ...Ionicons.font });
-  useEffect(() => { initSound(); initBlocked(); initPrefs(); }, []);
+  // Sound players are heavy to create, so they are prepared after the first screen is drawn, not before it.
+  useEffect(() => { initBlocked(); initPrefs(); const h = setTimeout(initSound, 800); return () => clearTimeout(h); }, []);
   useEffect(() => { if (fontsReady) SplashScreen.hideAsync().catch(() => {}); }, [fontsReady]);
   if (!fontsReady) return null;     // the splash screen stays up until the font is loaded
   return (

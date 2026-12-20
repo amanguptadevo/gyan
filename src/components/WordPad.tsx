@@ -8,7 +8,7 @@ const ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
 
 // The game's own keyboard: every key shows its number for this round. No system keyboard, so the
 // timer, letter and submit button always stay on one screen.
-export function Keyboard({ values, letter, onKey, onBackspace, onClear, disabled }: {
+function KeyboardView({ values, letter, onKey, onBackspace, onClear, disabled }: {
   values: Record<string, number>; letter: string; disabled?: boolean;
   onKey: (ch: string) => void; onBackspace: () => void; onClear: () => void;
 }) {
@@ -40,6 +40,8 @@ export function Keyboard({ values, letter, onKey, onBackspace, onClear, disabled
     </View>
   );
 }
+
+export const Keyboard = React.memo(KeyboardView);
 
 // The typed word as tiles, each with its number.
 export function WordTiles({ word, values, letter, shown }: { word: string; values: Record<string, number>; letter: string; shown?: number }) {

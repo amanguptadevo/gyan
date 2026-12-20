@@ -74,3 +74,11 @@ test('banned or deleted players are disconnected by the minute check', async () 
   await users.update(u.id, { banned: true });                                          // banned directly in the database
   assert.equal(await sweep(ioServer), 1); await gone; s.close();
 });
+
+test('the saved offensive-word list is up to date (server starts fast)', () => {
+  const words = require('an-array-of-english-words'); const { isBlockedWord } = require('../src/profanity');
+  const fresh = words.filter(w => /^[a-z]{2,}$/.test(w) && isBlockedWord(w)).map(w => w.toUpperCase()).sort();
+  assert.deepEqual(require('../src/data/removed-words.json'), fresh, 'run: npm run build:words');
+  for (const w of ['FUCK', 'NAZI', 'PORN']) assert.equal(engine.DICTIONARY.has(w), false);
+  assert.equal(engine.DICTIONARY.has('ANALGESIC'), true);
+});

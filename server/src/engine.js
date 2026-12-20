@@ -7,7 +7,9 @@ const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 const { isBlockedWord } = require('./profanity');
 
 // Cleaned word list: letters only, 2+ letters, offensive words removed (see profanity.js and data/blocked-words.js).
-const DICTIONARY = new Set(words.filter(w => /^[a-z]{2,}$/.test(w) && !isBlockedWord(w)).map(w => w.toUpperCase()));
+// The offensive words were found once and saved (scripts/build-removed-words.js), so the server starts in about a second.
+const REMOVED = new Set(require('./data/removed-words.json'));
+const DICTIONARY = new Set(words.filter(w => /^[a-z]{2,}$/.test(w)).map(w => w.toUpperCase()).filter(w => !REMOVED.has(w)));
 
 // Common words (the 10,000 most used English words, data/common-words.txt). Only these can be shown as the
 // "best word" of a round, so players never see obscure words like DORIDOID. They still must be in DICTIONARY.

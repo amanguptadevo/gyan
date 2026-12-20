@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Animated, Pressable, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useKeepAwake } from 'expo-keep-awake';
@@ -104,6 +104,11 @@ export default function GameView() {
   // timer beep every second in the last 5 seconds
   useEffect(() => { if (playing && !locked && secsLeft >= 1 && secsLeft <= 5) play('timer'); }, [secsLeft, playing, locked]);
 
+  // stable functions (declared before the early return): the keyboard below is memoized and only redraws when its keys change
+  const typeKey = useCallback((ch: string) => { buzz.key(); setWord(w => (w.length >= 20 ? w : w + ch)); }, []);
+  const backspace = useCallback(() => setWord(w => w.slice(0, -1)), []);
+  const clearWord = useCallback(() => setWord(''), []);
+
   if (!room || !user) return null;
   const me = room.players.find(p => p.id === user.id);
   const wheelSize = Math.min(width - 32, 340);
@@ -112,9 +117,6 @@ export default function GameView() {
   const rej = rejected && rejected.word === clean ? rejected.msg : '';
   const problem = local || rej || (verdict && !verdict.valid ? liveMessage(verdict.reason, letter ?? '', minLen, maxLen) : '');
   const sum = values ? [...clean].reduce((acc, ch) => acc + (values[ch] ?? 0), 0) : 0;
-
-  const typeKey = (ch: string) => { buzz.key(); setWord(w => (w.length >= 20 ? w : w + ch)); };
-  const backspace = () => setWord(w => w.slice(0, -1));
 
   async function submit() {
     setSending(true);
@@ -213,7 +215,7 @@ export default function GameView() {
 
         {!feedback && (
           <>
-            <Keyboard values={values} letter={letter} onKey={typeKey} onBackspace={backspace} onClear={() => setWord('')} disabled={sending || secsLeft <= 0} />
+            <Keyboard values={values} letter={letter} onKey={typeKey} onBackspace={backspace} onClear={clearWord} disabled={sending || secsLeft <= 0} />
             <Btn label={t('submit')} onPress={submit} loading={sending} disabled={!clean || !!problem || secsLeft <= 0} style={{ marginTop: 10 }} />
           </>
         )}

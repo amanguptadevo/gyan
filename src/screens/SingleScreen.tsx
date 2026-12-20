@@ -16,6 +16,7 @@ export default function SingleScreen() {
   const lv = LEVELS.find(l => l.key === level)!;
 
   async function start() {
+    if (busy) return;                    // a fast double tap must not start two games
     setBusy(true);
     try {
       await send('room:create', { mode: 'single', settings: { level, rounds, seconds } });

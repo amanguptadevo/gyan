@@ -4,7 +4,7 @@ import { Animated, Easing, useWindowDimensions, View } from 'react-native';
 const COLORS = ['#f6c445', '#ff9933', '#1fb768', '#3b9cff', '#ff5c6c', '#ffffff', '#a06bff'];
 
 // One burst of falling confetti (ranks 1 to 3). Runs once, then the pieces are gone. Touches pass through.
-export default function Confetti({ count = 44 }: { count?: number }) {
+export default function Confetti({ count = 32 }: { count?: number }) {
   const { width, height } = useWindowDimensions();
   const pieces = useMemo(() => Array.from({ length: count }, (_, i) => ({
     x: Math.random() * width, w: 6 + Math.random() * 6, h: 10 + Math.random() * 8, color: COLORS[i % COLORS.length],

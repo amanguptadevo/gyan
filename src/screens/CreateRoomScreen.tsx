@@ -28,6 +28,7 @@ export default function CreateRoomScreen() {
   const lv = LEVELS.find(l => l.key === level)!;
 
   async function create() {
+    if (busy) return;                    // a fast double tap must not create two rooms
     setBusy(true);
     try {
       await send('room:create', { mode: 'multi', settings: { name: name.trim(), level, maxPlayers: players, rounds, seconds, passcode: passcode.trim() } });

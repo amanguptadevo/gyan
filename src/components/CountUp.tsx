@@ -14,7 +14,7 @@ export default function CountUp({ value, style, duration = 800, prefix = '' }: {
       const v = Math.round(a + (b - a) * (1 - Math.pow(1 - t, 3)));
       from.current = v; setShown(v);
       if (t >= 1) clearInterval(id);
-    }, 33);
+    }, 70);
     return () => clearInterval(id);
   }, [value, duration]);
   return <Text style={style}>{prefix}{shown}</Text>;

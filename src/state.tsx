@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, BackHandler, Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { io, Socket } from 'socket.io-client';
@@ -296,8 +296,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => sub.remove();
   }, [back, confirmLeave]);
 
+  // One stable object: screens re-render only when something they use really changed (it used to be a new object on every render).
+  const ctx = useMemo(() => ({ authedGet, ready, user, signIn, signOut, route, go, back, socket, connected, offline, send, room, spin, countdown, result, final, feedback, setFeedback, serverOffset, openRoom, leaveRoom, rematch, confirmLeave, deleteAccount, reactions, react }), [ authedGet, ready, user, signIn, signOut, route, go, back, socket, connected, offline, send, room, spin, countdown, result, final, feedback, setFeedback, serverOffset, openRoom, leaveRoom, rematch, confirmLeave, deleteAccount, reactions, react ]);   // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
-    <AppCtx.Provider value={{ authedGet, ready, user, signIn, signOut, route, go, back, socket, connected, offline, send, room, spin, countdown, result, final, feedback, setFeedback, serverOffset, openRoom, leaveRoom, rematch, confirmLeave, deleteAccount, reactions, react }}>
+    <AppCtx.Provider value={ctx}>
       {children}
     </AppCtx.Provider>
   );
