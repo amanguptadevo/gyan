@@ -37,6 +37,8 @@ export default function FinalView() {
   const iVoted = by.includes(user.id);
   const open = !solo && by.length > 0;                  // somebody tapped: the play-again window is open
   const total = room.players.filter(p => p.connected).length;
+  const here = new Set(room.players.filter(p => p.connected).map(p => p.id));
+  const readyNow = by.filter(id => here.has(id)).length;       // a player who already left must not count as "ready"
 
   async function shareCard() {
     if (!final) return;
@@ -70,7 +72,7 @@ export default function FinalView() {
         {!solo && ranking.map(r => (
           <Card key={r.id} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', borderColor: r.id === user.id ? C.gold : C.line }}>
             <View style={{ width: 44, alignItems: 'flex-start' }}><Medal rank={r.rank} /></View>
-            <Text style={{ flex: 1, color: C.text, fontWeight: '800', fontSize: 16 }} numberOfLines={1}>{dn(r.id, r.name, user.id)}{r.id === user.id ? ' (you)' : ''}</Text>
+            <Text style={{ flex: 1, color: C.text, fontWeight: '800', fontSize: 16 }} numberOfLines={1}>{dn(r.id, r.name, user.id)}{r.id === user.id ? ' (you)' : ''}{'left' in r && r.left ? '  · left early' : ''}</Text>
             {open && by.includes(r.id) && <Ionicons name="refresh-circle" size={22} color={C.green} style={{ marginRight: 8 }} />}
             <CountUp value={r.total} duration={1200} style={{ color: C.gold, fontWeight: '900', fontSize: 20 }} />
             <PlayerMenu id={r.id} name={r.name} />
@@ -85,7 +87,7 @@ export default function FinalView() {
             <Text style={{ color: C.text, fontWeight: '800', fontSize: 16, textAlign: 'center' }}>{t('play_again_prompt')}</Text>
             <Text style={{ color: C.green, fontWeight: '900', fontSize: 30, marginTop: 2 }}>{secsLeft}s</Text>
             <Text style={{ color: C.muted, fontSize: 13, textAlign: 'center' }}>
-              {by.length} of {total} ready. {iVoted ? 'Waiting for the others...' : 'Tap PLAY AGAIN to stay in the room.'} Players who do not tap leave when the time ends.
+              {readyNow} of {total} ready. {iVoted ? 'Waiting for the others...' : 'Tap PLAY AGAIN to stay in the room.'} Players who do not tap leave when the time ends.
             </Text>
           </Card>
         )}

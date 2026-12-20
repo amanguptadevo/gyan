@@ -1,9 +1,10 @@
 const crypto = require('crypto');
 const otps = require('../repos/otps');
 const email = require('./email.service');
+const env = require('../config/env');
 
 const TTL_MIN = 10, COOLDOWN_MS = 60 * 1000, MAX_ATTEMPTS = 5;
-const hash = (e, c) => crypto.createHmac('sha256', 'gyan26-otp').update(e.toLowerCase() + ':' + c).digest('hex');
+const hash = (e, c) => crypto.createHmac('sha256', env.jwt.accessSecret + ':otp').update(e.toLowerCase() + ':' + c).digest('hex');
 const err = (code, status = 400) => Object.assign(new Error(code), { status, code });
 
 async function issue({ to, name, purpose }) {

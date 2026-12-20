@@ -104,16 +104,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setReactions([]); setRoom(null); setSpin(null); setCountdown(null); setResult(null); setFinal(null); setFeedback(null);
   }, []);
 
+  // ONE refresh at a time. A refresh token works once, so two refreshes at the same moment (the socket and a screen)
+  // made the second one fail and signed the player out for no reason.
+  const refreshing = useRef<Promise<Session> | null>(null);
+  const refreshSession = useCallback((): Promise<Session> => {
+    if (!refreshing.current) {
+      const rt = sessRef.current?.refreshToken;
+      if (!rt) return Promise.reject(new Error('unauthorized'));
+      refreshing.current = api.refresh(rt)
+        .then(async n => { sessRef.current = n; await AsyncStorage.setItem('gyan.session', JSON.stringify(n)).catch(() => {}); return n; })
+        .finally(() => { refreshing.current = null; });
+    }
+    return refreshing.current;
+  }, []);
+
   const authedGet = useCallback(async <T,>(path: string): Promise<T> => {
     const s = sessRef.current; if (!s) throw new Error('unauthorized');
     try { return await getAuthed<T>(path, s.token); }
     catch (e) {
       if (!(e instanceof Error) || e.message !== 'unauthorized' || !s.refreshToken) throw e;
-      const n = await api.refresh(s.refreshToken); sessRef.current = n; setToken(n.token);
-      await AsyncStorage.setItem('gyan.session', JSON.stringify(n)).catch(() => {});
+      const n = await refreshSession();          // (no setToken here: a new token would rebuild the socket and drop the room)
       return getAuthed<T>(path, n.token);
     }
-  }, []);
+  }, [refreshSession]);
 
   const signIn = useCallback(async (s: Session) => {
     await AsyncStorage.setItem('gyan.session', JSON.stringify(s)); sessRef.current = s;
@@ -151,7 +164,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (e.message !== 'unauthorized') return;
       const rt = sessRef.current?.refreshToken;      // access token expired: swap it, then reconnect
       if (!rt) return signOut();
-      try { const n = await api.refresh(rt); sessRef.current = n; await AsyncStorage.setItem('gyan.session', JSON.stringify(n)); s.connect(); }
+      try { await refreshSession(); s.connect(); }
       catch (err) {
         const m = err instanceof Error ? err.message : '';
         if (m === 'unauthorized') signOut();
@@ -188,7 +201,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     s.on('round:result', (d: RoundResultEvent) => setResult(d));
     s.on('game:final', (d: FinalEvent) => setFinal(d));
     return () => { s.removeAllListeners(); s.close(); sockRef.current = null; setSocket(null); setConnected(false); };
-  }, [token, signOut, clearGame]);
+  }, [token, signOut, clearGame, refreshSession]);
 
   const send = useCallback(<T,>(event: string, data?: unknown) => new Promise<T>((resolve, reject) => {
     const s = sockRef.current;

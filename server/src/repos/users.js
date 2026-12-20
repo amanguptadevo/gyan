@@ -102,4 +102,13 @@ async function perDay(n = 14) {
 }
 const allUsers = async () => (usingMongo() ? (await M().find().sort({ createdAt: -1 }).lean()) : [...mem.values()]).map(adminShape);
 
-module.exports = { adminList, adminGet, counts, perDay, allUsers, startOfToday, daysAgo, dayKey, lastDays, tzString, remove, create, findById, findByEmail, findByUsername, findByIdentifier, update, addSession, removeSession, clearSessions, incStats, top };
+// Of these account ids, the ones that are banned or no longer exist (used to close their open connections).
+async function invalidAmong(ids) {
+  if (!ids.length) return new Set();
+  if (usingMongo()) {
+    const ok = new Set((await M().find({ id: { $in: ids }, banned: { $ne: true } }).select('id').lean()).map(u => u.id));
+    return new Set(ids.filter(id => !ok.has(id)));
+  }
+  return new Set(ids.filter(id => { const u = mem.get(id); return !u || u.banned; }));
+}
+module.exports = { invalidAmong, adminList, adminGet, counts, perDay, allUsers, startOfToday, daysAgo, dayKey, lastDays, tzString, remove, create, findById, findByEmail, findByUsername, findByIdentifier, update, addSession, removeSession, clearSessions, incStats, top };

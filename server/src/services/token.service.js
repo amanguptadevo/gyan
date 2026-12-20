@@ -18,8 +18,9 @@ async function rotate(refresh) {                             // one-time use: ol
   let p; try { p = jwt.verify(refresh, env.jwt.refreshSecret); } catch { return null; }
   const u = await users.findById(p.id);
   if (!u || !u.sessions.some(s => s.tokenHash === sha(refresh))) return null;
+  const old = u.sessions.find(s => s.tokenHash === sha(refresh));
   await users.removeSession(u.id, sha(refresh));
-  return { user: u, ...(await issueSession(u)) };
+  return { user: u, ...(await issueSession(u, old && old.device)) };      // the device name stays in the admin panel
 }
 const revoke = async (id, refresh) => users.removeSession(id, sha(refresh));
 module.exports = { signAccess, verifyAccess, issueSession, rotate, revoke };

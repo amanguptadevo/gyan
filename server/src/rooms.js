@@ -13,6 +13,7 @@ const LEVEL_KEYS = Object.keys(engine.LEVELS);
 const MAX_PLAYERS = 10;
 const DEFAULTS = { rounds: 10, seconds: 60, level: 'school', maxPlayers: 4, passcode: '', name: '' };
 const rooms = new Map();
+const GRACE_MS = 120000;           // a room with nobody connected waits this long for a player to come back (phone in the background, bad network)
 const REMATCH_MS = 20000;         // how long the "play again" window stays open
 const AUTO_SUBMIT_DRAFT = true;   // a word typed but not sent is submitted when time ends or the player drops
 const MAX_TRIES_PER_ROUND = 40;   // word checks + submits, stops dictionary guessing
@@ -50,7 +51,7 @@ function afterMatch(m) {
   (async () => {
     for (const p of m.final) {
       if (!p.id || String(p.id).startsWith('g_')) continue;   // guests are not ranked or stored
-      try { await users.incStats(p.id, { games: 1, points: p.total, wins: p.rank === 1 && m.mode !== 'single' ? 1 : 0 }); }
+      try { await users.incStats(p.id, { games: 1, points: p.total, wins: p.rank === 1 && !p.left && m.mode !== 'single' ? 1 : 0 }); }
       catch (e) { console.error('[stats]', e.message); monitoring.capture(e); }
       if (p.certificate && cloud.enabled()) {          // backup copy only; the app is served by the server itself
         try {
@@ -127,7 +128,8 @@ module.exports = function attach(io) {
     return p;
   }
 
-  const findUserRoom = uid => [...rooms.values()].find(r => r.players.has(uid) && r.phase !== 'final');
+  // A player who pressed Leave in a running game (left = true) has forfeited: they can start or join another room, and are not pulled back on reconnect.
+  const findUserRoom = uid => [...rooms.values()].find(r => r.players.has(uid) && !r.players.get(uid).left && r.phase !== 'final');
 
   // A player may be in one live room at a time: leaving a lobby is automatic, leaving a running game is not.
   function freeUser(user, socket) {
@@ -141,7 +143,7 @@ module.exports = function attach(io) {
     r.players.delete(uid);
     if (socket) { socket.leave(r.code); if (socket.data.room === r.code) socket.data.room = null; }
     if (!r.players.size) return dropRoom(r);
-    if (r.host === uid) r.host = [...r.players.keys()][0];
+    if (r.host === uid) { r.host = null; ensureHost(r); if (!r.host) r.host = [...r.players.keys()][0]; }
     sync(r);
   }
 
@@ -161,6 +163,18 @@ module.exports = function attach(io) {
     });
   }
 
+  // Nobody is connected: wait for somebody to come back instead of throwing the game away.
+  // Returns false (and drops the room) only if the wait ends with nobody, or everybody quit on purpose.
+  async function waitForPlayers(r) {
+    if (![...r.players.values()].some(p => !p.left)) { dropRoom(r); return false; }
+    const until = Date.now() + GRACE_MS * T;
+    while (!connectedPlayers(r).length && !r.closed) {
+      if (Date.now() >= until) { dropRoom(r); return false; }
+      await sleep(1000);
+    }
+    return !r.closed;
+  }
+
   async function runGame(r) {
     r.phase = 'countdown'; sync(r);
     for (const n of [3, 2, 1]) { emit(r, 'game:countdown', { n }); await sleep(1000); }
@@ -168,7 +182,7 @@ module.exports = function attach(io) {
 
     for (let i = 1; i <= r.settings.rounds; i++) {
       if (r.closed) return;                                       // closed from the admin panel
-      if (!connectedPlayers(r).length) return dropRoom(r);        // everybody left: abandon the match
+      if (!connectedPlayers(r).length && !(await waitForPlayers(r))) return;   // everybody offline: wait (2 minutes) before giving up
       r.round = i;
       r.letter = engine.pickLetter(r.usedLetters); r.usedLetters.push(r.letter);
       r.values = engine.makeRoundValues();                        // new numbers for every letter, every round
@@ -210,10 +224,13 @@ module.exports = function attach(io) {
 
     if (r.closed) return;
     // Final ranking. Certificates: everyone in single player; places 1-3 in multiplayer.
-    const ranking = engine.rank([...r.players.values()]);
+    // Players who left before the end are ranked after everybody who stayed, and get no certificate or win.
+    const stayed = [...r.players.values()].filter(p => !p.left), quit = [...r.players.values()].filter(p => p.left);
+    if (!stayed.length) return dropRoom(r);                        // everybody quit: nothing to save
+    const ranking = [...engine.rank(stayed), ...engine.rank(quit).map(x => ({ ...x, rank: stayed.length + x.rank }))];
     const matchId = r.code + '-' + Date.now();
-    const final = ranking.map(p => ({ id: p.id, name: p.name, total: p.total, rank: p.rank,
-      certificate: (r.mode === 'single' || p.rank <= 3) ? `/api/certificate/${matchId}/${encodeURIComponent(p.id)}.png` : null }));
+    const final = ranking.map(p => ({ id: p.id, name: p.name, total: p.total, rank: p.rank, left: !!p.left,
+      certificate: !p.left && (r.mode === 'single' || p.rank <= 3) ? `/api/certificate/${matchId}/${encodeURIComponent(p.id)}.png` : null }));
     const date = new Date();
     await matches.create({ matchId, code: r.code, mode: r.mode, level: r.settings.level, settings: publicSettings(r.settings),
       date, final, history: r.history }).catch(e => console.error('[match save]', e.message));
@@ -269,6 +286,7 @@ module.exports = function attach(io) {
         if (r.players.size >= r.settings.maxPlayers) throw new Error('room_full');
         freeUser(user, socket);
       }
+      const back = r.players.get(user.id); if (back) back.left = false;      // coming back on purpose cancels the forfeit
       addPlayer(r, user, socket); sync(r); return { code: r.code };
     }));
 
@@ -368,7 +386,7 @@ module.exports = function attach(io) {
       if (r.phase === 'lobby') removeFromLobby(r, user.id, socket);
       else {
         socket.leave(r.code); socket.data.room = null;
-        const p = r.players.get(user.id); if (p) p.connected = false;
+        const p = r.players.get(user.id); if (p) { p.connected = false; if (r.phase !== 'final') p.left = true; }   // leaving a running game = forfeit
         if (!connectedPlayers(r).length && r.phase === 'final') return dropRoom(r), {};
         ensureHost(r); sync(r); maybeFinishRound(r);
       }

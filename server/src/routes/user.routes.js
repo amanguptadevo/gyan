@@ -9,7 +9,12 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 *
   fileFilter: (_, f, cb) => cb(/^image\/(jpeg|png|webp)$/.test(f.mimetype) ? null : new Error('bad_image'), true) });
 const shape = u => ({ id: u.id, name: u.username, email: u.email, avatarUrl: u.avatarUrl || '', emailVerified: u.emailVerified, role: u.role, stats: u.stats });
 
-router.use(requireAuth);
+router.use(requireAuth, async (req, res, next) => {            // a deleted or banned account stops working at once, not when its token expires
+  const u = await users.findById(req.user.id);
+  if (!u) return res.status(401).json({ error: 'unauthorized' });
+  if (u.banned) return res.status(403).json({ error: 'banned' });
+  next();
+});
 router.get('/', async (req, res) => { const u = await users.findById(req.user.id); u ? res.json(shape(u)) : res.status(404).json({ error: 'not_found' }); });
 router.get('/matches', async (req, res) => res.json(await matches.forPlayer(req.user.id)));
 // Account history: the last 100 matches with win / loss / solo, plus totals. Certificates are drawn from the saved match,

@@ -29,7 +29,7 @@ export interface RoundResultEvent {
 export interface Feedback { word: string; valid: boolean; reason: string; points: number; breakdown: { ch: string; value: number }[] }
 export interface FinalEvent {
   matchId: string; mode: 'single' | 'multi';
-  ranking: { id: string; name: string; total: number; rank: number; certificate: string | null }[];
+  ranking: { id: string; name: string; total: number; rank: number; certificate: string | null; left?: boolean }[];
 }
 export interface LiveRoom {
   code: string; name: string; level: string; rounds: number; seconds: number;
