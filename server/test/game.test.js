@@ -102,6 +102,6 @@ test('single player: starts alone, gets a certificate', async () => {
   assert.equal(final.ranking.length, 1);
   assert.ok(final.ranking[0].certificate);
   const svg = await fetch(base() + final.ranking[0].certificate.replace('.png', '.svg')).then(r => r.text());
-  assert.match(svg, /SOLO PLAYER/);
+  assert.match(svg, /GOD - A to Z/);
   s.close();
 });
