@@ -28,8 +28,9 @@ function Slide({ s, w }: { s: typeof SLIDES[number]; w: number }) {
       <Text style={{ color: C.text, fontSize: 17, lineHeight: 25, textAlign: 'center', marginTop: 12 }}>{s.text}</Text>
       {s.title === 'Add up the points' && (
         <Card style={{ marginTop: 18, alignItems: 'center' }}>
-          <WordTiles word="DOG" values={{ D: 7, O: 12, G: 20 }} letter="O" />
-          <Text style={{ color: C.muted, marginTop: 8, fontWeight: '700' }}>7 + 12 + 20 = 39 points</Text>
+          <WordTiles word="GOD" values={{ G: 7, O: 15, D: 4 }} letter="O" />
+          <Text style={{ color: C.muted, marginTop: 8, fontWeight: '700' }}>7 + 15 + 4 = 26 points (Sampoorna)</Text>
+          <Text style={{ color: C.muted, marginTop: 4, fontSize: 13, textAlign: 'center' }}>Shown with A = 1 to Z = 26. In a match the numbers change every round.</Text>
         </Card>
       )}
     </View>

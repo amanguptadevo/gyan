@@ -1,6 +1,7 @@
 import React from 'react';
 import {  } from 'react-native';
 import { Text } from '../components/Text';
+import AboutGame from '../components/AboutGame';
 import { Btn, Card, Header, Screen } from '../components/ui';
 import { useApp } from '../state';
 import { C } from '../theme';
@@ -42,6 +43,7 @@ export default function RulesScreen() {
   return (
     <Screen scroll>
       <Header title="Rules" onBack={back} />
+      <AboutGame />
       {RULES.map(sec => (
         <Card key={sec.title} style={{ marginBottom: 10 }}>
           <Text style={{ color: C.gold, fontSize: 17, fontWeight: '900', marginBottom: 6 }}>{sec.title}</Text>
