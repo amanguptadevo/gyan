@@ -277,6 +277,16 @@ module.exports = function attach(io) {
       sync(r); return { code: r.code };
     }));
 
+    // Quick join: any waiting multiplayer room without a room code, with a free seat and somebody online. Fullest first, so games can start.
+    socket.on('room:quickjoin', guard(() => {
+      const open = [...rooms.values()].filter(r => r.mode === 'multi' && r.phase === 'lobby' && !r.settings.passcode
+        && !r.players.has(user.id) && r.players.size < r.settings.maxPlayers && [...r.players.values()].some(p => p.connected));
+      if (!open.length) throw new Error('no_open_room');
+      const r = open.sort((a, b) => b.players.size - a.players.size)[0];
+      freeUser(user, socket);
+      addPlayer(r, user, socket); sync(r); return { code: r.code };
+    }));
+
     socket.on('room:join', guard(d => {
       const r = rooms.get(String(d.code || '').toUpperCase().trim());
       if (!r || r.mode === 'single') throw new Error('room_not_found');

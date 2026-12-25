@@ -52,6 +52,18 @@ export default function MultiScreen() {
     } finally { setBusy(false); }
   }, [send, openRoom]);
 
+  const quickJoin = useCallback(async () => {
+    setBusy(true);
+    try {
+      await send('room:quickjoin');
+      openRoom();
+    } catch (e) {
+      const m = e instanceof Error ? e.message : '';
+      if (m === 'no_open_room') Alert.alert('No open room right now', 'Create one and others can join you.', [{ text: 'Cancel', style: 'cancel' }, { text: t('create_room'), onPress: () => go('create') }]);
+      else Alert.alert('Cannot join', errText(m));
+    } finally { setBusy(false); }
+  }, [send, openRoom, go, t]);
+
   const renderRoom = ({ item }: { item: LiveRoom }) => {
     const playing = item.status === 'playing';
     const full = item.players >= item.maxPlayers;
@@ -78,6 +90,7 @@ export default function MultiScreen() {
   return (
     <Screen>
       <Header title={t('multi')} onBack={back} />
+      <Btn icon="flash" label={t('quick_join')} variant="green" loading={busy} disabled={!connected} onPress={quickJoin} style={{ marginBottom: 10 }} />
       <Btn icon="add-circle" label={t('create_room')} onPress={() => go('create')} />
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
         <Field placeholder="Room ID, e.g. GYAN1024" value={joinCode} onChangeText={t => setJoinCode(t.toUpperCase())} autoCapitalize="characters" autoCorrect={false} style={{ flex: 1 }} />

@@ -22,6 +22,7 @@ module.exports = {
     extra: { serverUrl },
     android: {
       package: 'com.gyan26.app',
+      blockedPermissions: ['android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.RECORD_AUDIO'],
       versionCode: Number(process.env.VERSION_CODE || 1),       // Play Store needs a higher number for every upload
       adaptiveIcon: {
         foregroundImage: './assets/adaptive-icon.png',
@@ -40,7 +41,8 @@ module.exports = {
     plugins: [
       ['expo-build-properties', { android: { usesCleartextTraffic: cleartext } }],
       ['expo-splash-screen', { image: './assets/splash.png', imageWidth: 240, backgroundColor: '#0b1437', resizeMode: 'contain' }],
-      'expo-audio',
+      // the app only plays sounds: no microphone, no background playback service
+      ['expo-audio', { microphonePermission: false, recordAudioAndroid: false, enableBackgroundPlayback: false }],
       'expo-font',
       sentry,
       './plugins/withReleaseSigning',

@@ -4,7 +4,7 @@ import { getPrefs, usePrefs } from './prefs';
 const HI = {
   single: 'अकेले खेलें', multi: 'मल्टीप्लेयर', leaderboard: 'लीडरबोर्ड', how_to: 'कैसे खेलें', rules: 'नियम', settings: 'सेटिंग्स',
   back: 'वापस', cancel: 'रद्द करें', send: 'भेजें', retry: 'फिर कोशिश करें', home: 'होम पर जाएं',
-  create_room: 'रूम बनाएं', join: 'जुड़ें', start: 'शुरू करें', ready_cancel: 'तैयार (रद्द करने के लिए दबाएं)', leave_room: 'रूम छोड़ें', share_room: 'रूम लिंक भेजें',
+  create_room: 'रूम बनाएं', quick_join: 'तुरंत जुड़ें', join: 'जुड़ें', start: 'शुरू करें', ready_cancel: 'तैयार (रद्द करने के लिए दबाएं)', leave_room: 'रूम छोड़ें', share_room: 'रूम लिंक भेजें',
   submit: 'शब्द भेजें', rematch: 'फिर से खेलें', share_result: 'नतीजा शेयर करें', view_cert: 'प्रमाणपत्र देखें', game_over: 'खेल खत्म',
   login: 'लॉगिन', create_account: 'खाता बनाएं', guest: 'गेस्ट के रूप में जारी रखें', play_as_guest: 'गेस्ट के रूप में खेलें',
   logout: 'लॉग आउट', sign_in: 'साइन इन', delete_account: 'मेरा खाता हटाएं',
@@ -19,7 +19,7 @@ type Key = keyof typeof HI;
 const EN: Record<Key, string> = {
   single: 'Single Player', multi: 'Multiplayer', leaderboard: 'Leaderboard', how_to: 'How to play', rules: 'Rules', settings: 'Settings',
   back: 'Back', cancel: 'Cancel', send: 'Send', retry: 'Retry', home: 'Back to Home',
-  create_room: 'CREATE ROOM', join: 'JOIN', start: 'START', ready_cancel: 'READY  (tap to cancel)', leave_room: 'Leave room', share_room: 'Share room link',
+  create_room: 'CREATE ROOM', quick_join: 'QUICK JOIN', join: 'JOIN', start: 'START', ready_cancel: 'READY  (tap to cancel)', leave_room: 'Leave room', share_room: 'Share room link',
   submit: 'SUBMIT WORD', rematch: 'REMATCH', share_result: 'SHARE RESULT CARD', view_cert: 'VIEW CERTIFICATE', game_over: 'Game Over',
   login: 'Login', create_account: 'Create account', guest: 'CONTINUE AS GUEST', play_as_guest: 'Play as guest',
   logout: 'Log out', sign_in: 'Sign in', delete_account: 'Delete my account',

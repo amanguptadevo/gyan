@@ -105,3 +105,13 @@ test('single player: starts alone, gets a certificate', async () => {
   assert.match(svg, /GOD - A to Z/);
   s.close();
 });
+
+test('quick join: skips locked rooms, joins an open one', async () => {
+  const host = await client('Lock'), open = await client('Open'), q = await client('Quick');
+  const locked = await emit(host, 'room:create', { mode: 'multi', settings: { passcode: 'x1' } });
+  const made = await emit(open, 'room:create', { mode: 'multi', settings: {} });
+  const res = await emit(q, 'room:quickjoin', {});
+  assert.equal(res.code, made.code);
+  assert.notEqual(res.code, locked.code);
+  for (const s of [host, open, q]) { await emit(s, 'room:leave', {}); s.close(); }
+});
